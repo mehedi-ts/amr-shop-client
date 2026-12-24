@@ -15,7 +15,7 @@ Amr Shop is an e-commerce storefront designed to make online shopping simple, or
 
 ## Storefront Preview
 
-![Amr Shop Homepage](./screenshots/homepage.png)
+![Amr Shop Homepage](https://i.ibb.co.com/fVzR75sx/amr-shop-marketing.png)
 
 ---
 
@@ -82,27 +82,7 @@ Use the following demo account to explore the customer shopping experience.
 
 ---
 
-## Screenshots
 
-### Homepage
-
-![Homepage](./screenshots/homepage.png)
-
-### Product Collection
-
-![Product Collection](./screenshots/products.png)
-
-### Product Details
-
-![Product Details](./screenshots/product-details.png)
-
-### Shopping Cart
-
-![Shopping Cart](./screenshots/cart.png)
-
-### Customer Account
-
-![Customer Account](./screenshots/customer-profile.png)
 
 ---
 
