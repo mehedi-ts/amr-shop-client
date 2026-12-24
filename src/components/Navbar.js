@@ -62,6 +62,12 @@ export default function Navbar() {
               >
                 Orders
               </Link>
+              <Link
+                href="/profile"
+                className="text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                Profile
+              </Link>
               {user?.role === 'admin' && (
                 <Link
                   href="/admin"
@@ -136,6 +142,13 @@ export default function Navbar() {
                   className="text-sm font-medium text-gray-700"
                 >
                   Orders
+                </Link>
+                <Link
+                  href="/profile"
+                  onClick={() => setMenuOpen(false)}
+                  className="text-sm font-medium text-gray-700"
+                >
+                  Profile
                 </Link>
                 {user?.role === 'admin' && (
                   <Link
