@@ -1,5 +1,27 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const CONFIGURED_API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1'
+).replace(/\/+$/, '');
+
+function getApiBaseUrl() {
+  if (typeof window !== 'undefined') {
+    try {
+      const targetOrigin = new URL(CONFIGURED_API_URL, window.location.origin)
+        .origin;
+      // Use same-origin /api/v1 proxy when frontend and backend are on different
+      // domains so HttpOnly auth cookies remain first-party and are not blocked.
+      if (
+        targetOrigin !== window.location.origin &&
+        window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1'
+      ) {
+        return '/api/v1';
+      }
+    } catch {
+      return '/api/v1';
+    }
+  }
+  return CONFIGURED_API_URL;
+}
 
 /**
  * Send an HTTP request to the backend API with HttpOnly cookie credentials.
@@ -25,7 +47,7 @@ export async function apiRequest(endpoint, options = {}) {
     ...rest,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, config);
 
   let data = null;
   try {
