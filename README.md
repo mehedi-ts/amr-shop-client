@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Amr Shop — Frontend (`amr-shop-client`)
 
-## Getting Started
+Next.js App Router storefront and admin dashboard for **Amr Shop**.
 
-First, run the development server:
+## Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Framework**: Next.js `16.5.3` (App Router, JavaScript, React `19.3.1`)
+- **Styling**: Tailwind CSS `4.3.3` (monochrome black/white/neutral-gray design system)
+- **State & Networking**: React Context API (`AuthContext`, `CartContext`, `ToastContext`) + native `fetch` (`credentials: 'include'`)
+- **Authentication**: `HttpOnly` cookie sessions + Google Identity Services (`Continue with Google`)
+
+## Folder Structure
+
+```text
+src/
+├── app/            # Storefront (/, /products, /cart, /checkout, /profile, /orders, /login, /register)
+│                   # Admin (/admin, /admin/products, /admin/categories, /admin/orders, /admin/payments, /admin/users)
+├── components/     # Navbar, MobileBottomNav, Footer, ProductCard, GoogleAuthButton, ui/*
+├── context/        # AuthContext, CartContext, ToastContext
+├── hooks/          # useAuth, useCart
+├── lib/            # api.js (fetch helper + same-origin /api/v1 proxy handling)
+└── services/       # API service modules per domain
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local Setup
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+npm install
+cp .env.example .env.local
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Configure `amr-shop-client/.env.local`:
 
-## Learn More
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Backend API base URL (e.g. `http://localhost:5000/api/v1`) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth 2.0 Web Client ID (or `GOOGLE_CLIENT_ID` mapped via `next.config.mjs`) |
 
-To learn more about Next.js, take a look at the following resources:
+> Note: Never place `GOOGLE_CLIENT_SECRET` or backend API secrets in frontend environment files.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Cross-Origin Cookie Proxy
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`next.config.mjs` defines `/api/v1/:path*` rewrites to the backend origin, and `src/lib/api.js` automatically uses same-origin `/api/v1` in non-localhost browser environments so `HttpOnly` authentication cookies remain first-party when deployed on Vercel + Render.
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run dev     # Start Next.js development server on http://localhost:3000
+npm run lint    # Run ESLint
+npm run build   # Build production bundle
+npm start       # Serve production build
+```
