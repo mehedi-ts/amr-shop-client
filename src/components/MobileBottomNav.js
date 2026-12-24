@@ -4,23 +4,34 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
-import { CartIcon, GridIcon, HomeIcon, UserIcon } from '@/components/ui/Icons';
+import {
+  CartIcon,
+  DashboardIcon,
+  GridIcon,
+  HomeIcon,
+  UserIcon,
+} from '@/components/ui/Icons';
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { itemCount } = useCart();
 
   if (pathname?.startsWith('/admin')) {
     return null;
   }
 
-  const accountHref = isAuthenticated ? '/profile' : '/login';
-  const isAccountActive =
-    pathname === '/profile' ||
-    pathname === '/login' ||
-    pathname === '/register' ||
-    pathname?.startsWith('/orders');
+  const isAdmin = user?.role === 'admin';
+  const dashboardHref = isAuthenticated
+    ? isAdmin
+      ? '/admin'
+      : '/profile'
+    : '/login';
+  const isDashboardActive = isAuthenticated
+    ? isAdmin
+      ? pathname?.startsWith('/admin')
+      : pathname === '/profile' || pathname?.startsWith('/orders')
+    : pathname === '/login' || pathname === '/register';
 
   const tabs = [
     {
@@ -43,10 +54,10 @@ export default function MobileBottomNav() {
       badge: isAuthenticated && itemCount > 0 ? itemCount : 0,
     },
     {
-      href: accountHref,
-      label: isAuthenticated ? 'Account' : 'Login',
-      active: isAccountActive,
-      Icon: UserIcon,
+      href: dashboardHref,
+      label: isAuthenticated ? 'Dashboard' : 'Login',
+      active: isDashboardActive,
+      Icon: isAuthenticated ? DashboardIcon : UserIcon,
     },
   ];
 

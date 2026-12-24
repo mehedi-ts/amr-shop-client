@@ -113,6 +113,18 @@ function ProductDetailsContent() {
       : 'General';
   const stockCount = Number(product.stock || 0);
   const isAvailable = product.isActive !== false && stockCount > 0;
+  const originalPrice = Number(product.price || 0);
+  const isOnSale =
+    Boolean(product.isOnSale) ||
+    (Boolean(product.discountEnabled) &&
+      Number(product.discountPercentage) >= 1 &&
+      Number(product.discountPercentage) <= 99);
+  const effectivePrice =
+    product.effectivePrice !== undefined
+      ? Number(product.effectivePrice)
+      : isOnSale
+      ? Math.round(originalPrice * (1 - Number(product.discountPercentage) / 100) * 100) / 100
+      : originalPrice;
 
   return (
     <div className="space-y-6 pb-20 md:pb-0">
@@ -144,10 +156,18 @@ function ProductDetailsContent() {
               {product.name}
             </h1>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <p className="text-2xl font-semibold text-[#111111]">
-                ${Number(product.price || 0).toFixed(2)}
+                ${effectivePrice.toFixed(2)}
               </p>
+              {isOnSale && (
+                <>
+                  <span className="text-base text-[#666666] line-through">
+                    ${originalPrice.toFixed(2)}
+                  </span>
+                  <Badge variant="dark">-{product.discountPercentage}%</Badge>
+                </>
+              )}
               <Badge variant={isAvailable ? 'success' : 'danger'}>
                 {isAvailable ? `${stockCount} in stock` : 'Out of stock'}
               </Badge>
@@ -270,7 +290,7 @@ function ProductDetailsContent() {
               ? 'Unavailable'
               : adding
               ? 'Adding...'
-              : `Add to Cart · $${(Number(product.price || 0) * quantity).toFixed(2)}`}
+              : `Add to Cart · $${(effectivePrice * quantity).toFixed(2)}`}
           </button>
         </div>
       </div>

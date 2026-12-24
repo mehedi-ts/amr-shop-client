@@ -4,12 +4,64 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Badge, { getStatusVariant } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Feedback';
+import {
+  ClipboardIcon,
+  CreditCardIcon,
+  EditIcon,
+  PackageIcon,
+  TagIcon,
+  UsersIcon,
+} from '@/components/ui/Icons';
+import Modal from '@/components/ui/Modal';
+import ProfileHeader from '@/components/ui/ProfileHeader';
+import { useAuth } from '@/hooks/useAuth';
 import { getDashboardStats } from '@/services/admin.service';
+import { updateProfile } from '@/services/user.service';
+
+const QUICK_MODULES = [
+  {
+    href: '/admin/products',
+    label: 'Products & Discounts',
+    description: 'Manage catalog, stock and sale pricing',
+    Icon: PackageIcon,
+  },
+  {
+    href: '/admin/categories',
+    label: 'Categories',
+    description: 'Organize active storefront categories',
+    Icon: TagIcon,
+  },
+  {
+    href: '/admin/orders',
+    label: 'Orders',
+    description: 'Review and update fulfillment status',
+    Icon: ClipboardIcon,
+  },
+  {
+    href: '/admin/payments',
+    label: 'Payments',
+    description: 'Inspect Stripe payment records',
+    Icon: CreditCardIcon,
+  },
+  {
+    href: '/admin/users',
+    label: 'Users',
+    description: 'Manage customer accounts and access',
+    Icon: UsersIcon,
+  },
+];
 
 export default function AdminDashboardPage() {
+  const { user, setUser } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSuccess, setProfileSuccess] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -36,10 +88,42 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
+  const handleOpenEdit = () => {
+    setProfileError('');
+    setProfileSuccess('');
+    setNameInput(user?.name || '');
+    setEditOpen(true);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setProfileError('');
+    setProfileSuccess('');
+
+    if (!nameInput.trim()) {
+      setProfileError('Name cannot be empty.');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const updated = await updateProfile({ name: nameInput.trim() });
+      if (setUser && updated) {
+        setUser(updated);
+      }
+      setProfileSuccess('Profile updated successfully.');
+      setEditOpen(false);
+    } catch (err) {
+      setProfileError(err.message || 'Failed to update profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   if (loading) {
     return (
       <p className="py-8 text-sm text-[#666666]">
-        Loading dashboard statistics...
+        Loading admin dashboard...
       </p>
     );
   }
@@ -64,14 +148,31 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[30px]">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-[#666666]">
-          Live store metrics and inventory alerts.
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#666666]">
+          Admin Dashboard
         </p>
       </div>
+
+      <ProfileHeader
+        name={user?.name || 'Admin'}
+        email={user?.email}
+        image={user?.avatar || user?.image}
+        badge={user?.role === 'admin' ? 'Admin' : user?.role}
+        subtitle="Welcome back. Manage products, discounts, categories, orders and customers."
+        action={
+          <button
+            type="button"
+            onClick={handleOpenEdit}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] transition-colors hover:bg-[#F7F7F7] sm:w-auto"
+          >
+            <EditIcon className="h-4 w-4" />
+            <span>Edit Profile</span>
+          </button>
+        }
+      />
+
+      <Alert type="success">{profileSuccess}</Alert>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {summaryCards.map((card) => (
@@ -88,6 +189,24 @@ export default function AdminDashboardPage() {
           </div>
         ))}
       </div>
+
+      <section aria-label="Store management" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {QUICK_MODULES.map(({ href, label, description, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex items-start gap-3 rounded-[12px] border border-[#E5E5E5] bg-white p-4 transition-colors hover:border-[#111111]"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] text-[#111111]">
+              <Icon className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#111111]">{label}</p>
+              <p className="mt-0.5 text-xs text-[#666666]">{description}</p>
+            </div>
+          </Link>
+        ))}
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-[12px] border border-[#E5E5E5] bg-white p-5">
@@ -178,6 +297,65 @@ export default function AdminDashboardPage() {
           )}
         </section>
       </div>
+
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Admin Profile"
+      >
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <Alert type="error">{profileError}</Alert>
+
+          <div>
+            <label
+              htmlFor="admin-name"
+              className="block text-sm font-medium text-[#111111]"
+            >
+              Full Name
+            </label>
+            <input
+              id="admin-name"
+              type="text"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="admin-email"
+              className="block text-sm font-medium text-[#111111]"
+            >
+              Email Address
+            </label>
+            <input
+              id="admin-email"
+              type="email"
+              value={user?.email || ''}
+              disabled
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] px-3 text-sm text-[#666666]"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setEditOpen(false)}
+              className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-5 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="min-h-[44px] rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white hover:bg-black/85 disabled:opacity-50"
+            >
+              {savingProfile ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

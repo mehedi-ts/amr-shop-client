@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
-import { CartIcon, CloseIcon, SearchIcon } from '@/components/ui/Icons';
+import {
+  CartIcon,
+  CloseIcon,
+  DashboardIcon,
+  SearchIcon,
+} from '@/components/ui/Icons';
 
 export default function Navbar() {
   const { user, loading, isAuthenticated, logout } = useAuth();
@@ -122,39 +127,21 @@ export default function Navbar() {
               </Link>
 
               <Link
-                href="/orders"
-                className={`text-sm font-medium transition-colors duration-150 ${
-                  pathname?.startsWith('/orders')
-                    ? 'text-[#111111]'
-                    : 'text-[#666666] hover:text-[#111111]'
+                href={user?.role === 'admin' ? '/admin' : '/profile'}
+                className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                  (
+                    user?.role === 'admin'
+                      ? isAdminRoute
+                      : pathname === '/profile' ||
+                        pathname?.startsWith('/orders')
+                  )
+                    ? 'border-[#111111] bg-[#111111] text-white'
+                    : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
                 }`}
               >
-                Orders
+                <DashboardIcon className="h-4 w-4" />
+                <span>Dashboard</span>
               </Link>
-
-              <Link
-                href="/profile"
-                className={`text-sm font-medium transition-colors duration-150 ${
-                  pathname === '/profile'
-                    ? 'text-[#111111]'
-                    : 'text-[#666666] hover:text-[#111111]'
-                }`}
-              >
-                {user?.name?.split(' ')[0] || 'Account'}
-              </Link>
-
-              {user?.role === 'admin' && (
-                <Link
-                  href="/admin"
-                  className={`rounded-[10px] border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                    isAdminRoute
-                      ? 'border-[#111111] bg-[#111111] text-white'
-                      : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
-                  }`}
-                >
-                  Admin
-                </Link>
-              )}
 
               <button
                 type="button"
@@ -204,9 +191,16 @@ export default function Navbar() {
           {!loading && isAuthenticated && user?.role === 'admin' && (
             <Link
               href={isAdminRoute ? '/' : '/admin'}
-              className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#E5E5E5] px-3 text-xs font-medium text-[#111111]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[#E5E5E5] px-3 text-xs font-medium text-[#111111]"
             >
-              {isAdminRoute ? 'Storefront' : 'Admin'}
+              {isAdminRoute ? (
+                'Storefront'
+              ) : (
+                <>
+                  <DashboardIcon className="h-3.5 w-3.5" />
+                  <span>Dashboard</span>
+                </>
+              )}
             </Link>
           )}
         </div>

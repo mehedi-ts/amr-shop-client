@@ -1,10 +1,12 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
+import CategoryVisual from '@/components/ui/CategoryVisual';
 import { Alert, EmptyState, LoadingGrid } from '@/components/ui/Feedback';
 import { CloseIcon, SearchIcon } from '@/components/ui/Icons';
+import { useToast } from '@/context/ToastContext';
 import { getProducts } from '@/services/product.service';
 import { getCategories } from '@/services/category.service';
 
@@ -12,21 +14,46 @@ const PAGE_LIMIT = 12;
 
 function ProductsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const toast = useToast();
 
-  const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [category, setCategory] = useState(searchParams.get('category') || '');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [page, setPage] = useState(1);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  // URL is the single source of truth for active filters & pagination
+  const searchParamsKey = searchParams.toString();
+  const urlSearch = searchParams.get('search') || '';
+  const urlCategory = searchParams.get('category') || '';
+  const urlOnSale = searchParams.get('onSale') === 'true';
+  const urlMinPrice = searchParams.get('minPrice') || '';
+  const urlMaxPrice = searchParams.get('maxPrice') || '';
+  const rawPage = Number(searchParams.get('page') || '1');
+  const urlPage = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const [appliedFilters, setAppliedFilters] = useState({
-    search: searchParams.get('search') || '',
-    category: searchParams.get('category') || '',
-    minPrice: '',
-    maxPrice: '',
+  // Draft input overrides keyed by current URL query string so back/forward & clear always reset inputs cleanly
+  const [draftState, setDraftState] = useState({
+    key: searchParamsKey,
+    search: urlSearch,
+    minPrice: urlMinPrice,
+    maxPrice: urlMaxPrice,
   });
 
+  const search =
+    draftState.key === searchParamsKey ? draftState.search : urlSearch;
+  const minPrice =
+    draftState.key === searchParamsKey ? draftState.minPrice : urlMinPrice;
+  const maxPrice =
+    draftState.key === searchParamsKey ? draftState.maxPrice : urlMaxPrice;
+
+  const updateDraft = (patch) => {
+    setDraftState((prev) => ({
+      key: searchParamsKey,
+      search: prev.key === searchParamsKey ? prev.search : urlSearch,
+      minPrice: prev.key === searchParamsKey ? prev.minPrice : urlMinPrice,
+      maxPrice: prev.key === searchParamsKey ? prev.maxPrice : urlMaxPrice,
+      ...patch,
+    }));
+  };
+
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({
@@ -38,6 +65,53 @@ function ProductsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filterError, setFilterError] = useState('');
+
+  const pushUrlParams = useCallback(
+    (overrides) => {
+      const next = {
+        search: urlSearch,
+        category: urlCategory,
+        onSale: urlOnSale,
+        minPrice: urlMinPrice,
+        maxPrice: urlMaxPrice,
+        page: urlPage,
+        ...overrides,
+      };
+
+      const params = new URLSearchParams();
+      if (next.search && next.search.trim()) {
+        params.set('search', next.search.trim());
+      }
+      if (next.category) {
+        params.set('category', next.category);
+      }
+      if (next.onSale) {
+        params.set('onSale', 'true');
+      }
+      if (next.minPrice !== '' && next.minPrice !== undefined) {
+        params.set('minPrice', String(next.minPrice));
+      }
+      if (next.maxPrice !== '' && next.maxPrice !== undefined) {
+        params.set('maxPrice', String(next.maxPrice));
+      }
+      if (next.page && next.page > 1) {
+        params.set('page', String(next.page));
+      }
+
+      const qs = params.toString();
+      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [
+      urlSearch,
+      urlCategory,
+      urlOnSale,
+      urlMinPrice,
+      urlMaxPrice,
+      urlPage,
+      router,
+      pathname,
+    ]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -77,19 +151,20 @@ function ProductsContent() {
     const fetchProducts = async () => {
       try {
         const data = await getProducts({
-          page,
+          page: urlPage,
           limit: PAGE_LIMIT,
-          search: appliedFilters.search,
-          category: appliedFilters.category,
-          minPrice: appliedFilters.minPrice,
-          maxPrice: appliedFilters.maxPrice,
+          search: urlSearch,
+          category: urlCategory,
+          onSale: urlOnSale,
+          minPrice: urlMinPrice,
+          maxPrice: urlMaxPrice,
         });
 
         if (isMounted) {
           setProducts(data?.items || []);
           setPagination(
             data?.pagination || {
-              page,
+              page: urlPage,
               limit: PAGE_LIMIT,
               total: 0,
               totalPages: 1,
@@ -113,7 +188,7 @@ function ProductsContent() {
     return () => {
       isMounted = false;
     };
-  }, [page, appliedFilters]);
+  }, [urlPage, urlSearch, urlCategory, urlOnSale, urlMinPrice, urlMaxPrice]);
 
   const handleApplyFilters = (e) => {
     e.preventDefault();
@@ -123,7 +198,9 @@ function ProductsContent() {
       minPrice !== '' &&
       (Number.isNaN(Number(minPrice)) || Number(minPrice) < 0)
     ) {
-      setFilterError('Minimum price must be 0 or greater.');
+      const msg = 'Minimum price must be 0 or greater.';
+      setFilterError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -131,7 +208,9 @@ function ProductsContent() {
       maxPrice !== '' &&
       (Number.isNaN(Number(maxPrice)) || Number(maxPrice) < 0)
     ) {
-      setFilterError('Maximum price must be 0 or greater.');
+      const msg = 'Maximum price must be 0 or greater.';
+      setFilterError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -140,51 +219,83 @@ function ProductsContent() {
       maxPrice !== '' &&
       Number(minPrice) > Number(maxPrice)
     ) {
-      setFilterError('Minimum price cannot exceed maximum price.');
+      const msg = 'Minimum price cannot exceed maximum price.';
+      setFilterError(msg);
+      toast.error(msg);
       return;
     }
 
-    setPage(1);
-    setAppliedFilters({
+    setMobileFilterOpen(false);
+    pushUrlParams({
       search: search.trim(),
-      category,
       minPrice,
       maxPrice,
+      page: 1,
     });
-    setMobileFilterOpen(false);
   };
 
   const handleCategoryChip = (catId) => {
-    setCategory(catId);
-    setPage(1);
-    setAppliedFilters((prev) => ({
-      ...prev,
+    setFilterError('');
+    pushUrlParams({
       category: catId,
-    }));
+      page: 1,
+    });
+  };
+
+  const handleToggleOnSaleChip = () => {
+    setFilterError('');
+    pushUrlParams({
+      onSale: !urlOnSale,
+      page: 1,
+    });
   };
 
   const handleResetFilters = () => {
-    setSearch('');
-    setCategory('');
-    setMinPrice('');
-    setMaxPrice('');
     setFilterError('');
-    setPage(1);
-    setAppliedFilters({
-      search: '',
-      category: '',
-      minPrice: '',
-      maxPrice: '',
-    });
     setMobileFilterOpen(false);
+    router.push(pathname, { scroll: false });
   };
 
-  const activeFilterCount = [
-    appliedFilters.search,
-    appliedFilters.category,
-    appliedFilters.minPrice,
-    appliedFilters.maxPrice,
-  ].filter(Boolean).length;
+  const selectedCategoryObj = categories.find((c) => c._id === urlCategory);
+
+  const activeFilterPills = [];
+  if (urlCategory) {
+    activeFilterPills.push({
+      key: 'category',
+      label: `Category: ${selectedCategoryObj?.name || 'Selected'}`,
+      onClear: () => pushUrlParams({ category: '', page: 1 }),
+    });
+  }
+  if (urlOnSale) {
+    activeFilterPills.push({
+      key: 'onSale',
+      label: 'On Sale',
+      onClear: () => pushUrlParams({ onSale: false, page: 1 }),
+    });
+  }
+  if (urlSearch) {
+    activeFilterPills.push({
+      key: 'search',
+      label: `Search: "${urlSearch}"`,
+      onClear: () => pushUrlParams({ search: '', page: 1 }),
+    });
+  }
+  if (urlMinPrice !== '') {
+    activeFilterPills.push({
+      key: 'minPrice',
+      label: `Min: $${urlMinPrice}`,
+      onClear: () => pushUrlParams({ minPrice: '', page: 1 }),
+    });
+  }
+  if (urlMaxPrice !== '') {
+    activeFilterPills.push({
+      key: 'maxPrice',
+      label: `Max: $${urlMaxPrice}`,
+      onClear: () => pushUrlParams({ maxPrice: '', page: 1 }),
+    });
+  }
+
+  const activeFilterCount = activeFilterPills.length;
 
   return (
     <div className="space-y-5">
@@ -213,34 +324,81 @@ function ProductsContent() {
         </button>
       </div>
 
-      {/* Category Chips */}
-      {categories.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => handleCategoryChip('')}
-            className={`min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
-              category === ''
-                ? 'border-[#111111] bg-[#111111] text-white'
-                : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
-            }`}
-          >
-            All
-          </button>
-          {categories.map((cat) => (
+      {/* Category & Sale Chips */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={handleToggleOnSaleChip}
+          aria-pressed={urlOnSale}
+          className={`min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
+            urlOnSale
+              ? 'border-[#111111] bg-[#111111] text-white'
+              : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
+          }`}
+        >
+          On Sale
+        </button>
+        {categories.length > 0 && (
+          <>
             <button
-              key={cat._id}
               type="button"
-              onClick={() => handleCategoryChip(cat._id)}
+              onClick={() => handleCategoryChip('')}
+              aria-pressed={urlCategory === ''}
               className={`min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
-                category === cat._id
+                urlCategory === ''
                   ? 'border-[#111111] bg-[#111111] text-white'
                   : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
               }`}
             >
-              {cat.name}
+              All
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat._id}
+                type="button"
+                onClick={() => handleCategoryChip(cat._id)}
+                aria-pressed={urlCategory === cat._id}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
+                  urlCategory === cat._id
+                    ? 'border-[#111111] bg-[#111111] text-white'
+                    : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
+                }`}
+              >
+                <CategoryVisual category={cat} size="xs" />
+                <span>{cat.name}</span>
+              </button>
+            ))}
+          </>
+        )}
+      </div>
+
+      {/* Active Filter Summary & Clear Controls */}
+      {activeFilterPills.length > 0 && (
+        <div
+          aria-label="Active filters"
+          className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E5E5E5] bg-[#F7F7F7] px-3.5 py-2.5"
+        >
+          <span className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
+            Active:
+          </span>
+          {activeFilterPills.map((pill) => (
+            <button
+              key={pill.key}
+              type="button"
+              onClick={pill.onClear}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white px-3 text-xs font-medium text-[#111111] transition-colors hover:border-[#111111]"
+            >
+              <span>{pill.label}</span>
+              <CloseIcon className="h-3 w-3 text-[#666666]" />
             </button>
           ))}
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="ml-auto text-xs font-medium text-[#111111] underline"
+          >
+            Clear all
+          </button>
         </div>
       )}
 
@@ -263,7 +421,7 @@ function ProductsContent() {
                 id="search-desktop"
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => updateDraft({ search: e.target.value })}
                 placeholder="Search by product name..."
                 className="h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white pl-9 pr-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
@@ -283,7 +441,7 @@ function ProductsContent() {
               min="0"
               step="0.01"
               value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
+              onChange={(e) => updateDraft({ minPrice: e.target.value })}
               placeholder="0"
               className="mt-1 h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
@@ -302,7 +460,7 @@ function ProductsContent() {
               min="0"
               step="0.01"
               value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
+              onChange={(e) => updateDraft({ maxPrice: e.target.value })}
               placeholder="Any"
               className="mt-1 h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
@@ -373,7 +531,9 @@ function ProductsContent() {
                 <button
                   type="button"
                   disabled={pagination.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() =>
+                    pushUrlParams({ page: Math.max(1, pagination.page - 1) })
+                  }
                   className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
                 >
                   Previous
@@ -382,7 +542,12 @@ function ProductsContent() {
                   type="button"
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() =>
-                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                    pushUrlParams({
+                      page: Math.min(
+                        pagination.totalPages,
+                        pagination.page + 1
+                      ),
+                    })
                   }
                   className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
                 >
@@ -432,7 +597,7 @@ function ProductsContent() {
                   id="search-mobile"
                   type="search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => updateDraft({ search: e.target.value })}
                   placeholder="Product name..."
                   className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
                 />
@@ -452,7 +617,7 @@ function ProductsContent() {
                     min="0"
                     step="0.01"
                     value={minPrice}
-                    onChange={(e) => setMinPrice(e.target.value)}
+                    onChange={(e) => updateDraft({ minPrice: e.target.value })}
                     placeholder="0"
                     className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
                   />
@@ -470,7 +635,7 @@ function ProductsContent() {
                     min="0"
                     step="0.01"
                     value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value)}
+                    onChange={(e) => updateDraft({ maxPrice: e.target.value })}
                     placeholder="Any"
                     className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
                   />

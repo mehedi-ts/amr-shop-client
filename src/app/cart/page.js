@@ -160,7 +160,15 @@ export default function CartPage() {
                         {item.name}
                       </Link>
                       <p className="mt-0.5 text-sm text-[#666666]">
-                        ${Number(item.price || 0).toFixed(2)} each
+                        <span className="font-medium text-[#111111]">
+                          ${Number(item.price || 0).toFixed(2)}
+                        </span>{' '}
+                        {item.isOnSale && (
+                          <span className="mr-1 text-xs line-through">
+                            ${Number(item.originalPrice || 0).toFixed(2)}
+                          </span>
+                        )}
+                        each
                       </p>
                       {!item.isAvailable && (
                         <p className="mt-1 text-xs font-medium text-red-700">

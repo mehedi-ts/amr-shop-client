@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
+import CategoryVisual from '@/components/ui/CategoryVisual';
 import { Alert, EmptyState, LoadingGrid } from '@/components/ui/Feedback';
 import {
   ChevronLeftIcon,
@@ -16,6 +17,7 @@ import { getCategories } from '@/services/category.service';
 
 export default function HomePage() {
   const [products, setProducts] = useState([]);
+  const [saleProducts, setSaleProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,13 +30,15 @@ export default function HomePage() {
 
     const loadHomeData = async () => {
       try {
-        const [productsData, categoriesData] = await Promise.all([
+        const [productsData, saleData, categoriesData] = await Promise.all([
           getProducts({ page: 1, limit: 12 }),
+          getProducts({ page: 1, limit: 8, onSale: true }),
           getCategories({ page: 1, limit: 12 }),
         ]);
 
         if (isMounted) {
           setProducts(productsData?.items || []);
+          setSaleProducts(saleData?.items || []);
           setCategories(categoriesData?.items || []);
           setError('');
         }
@@ -262,36 +266,25 @@ export default function HomePage() {
           />
         ) : (
           <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible md:grid-cols-4">
-            {categories.map((cat) => {
-              const previewImg = getCategoryPreviewImage(cat._id);
-              return (
-                <Link
-                  key={cat._id}
-                  href={`/products?category=${cat._id}`}
-                  className="group flex w-44 shrink-0 snap-start items-center gap-3 rounded-[12px] border border-[#E5E5E5] bg-white p-3 transition-colors duration-150 hover:border-[#111111] sm:w-auto sm:p-4"
-                >
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#F7F7F7] p-1.5">
-                    {previewImg ? (
-                      <img
-                        src={previewImg}
-                        alt={cat.name}
-                        className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="text-base font-semibold text-[#666666]">
-                        {cat.name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold text-[#111111]">
-                      {cat.name}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#666666]">Explore &rarr;</p>
-                  </div>
-                </Link>
-              );
-            })}
+            {categories.map((cat) => (
+              <Link
+                key={cat._id}
+                href={`/products?category=${cat._id}`}
+                className="group flex w-44 shrink-0 snap-start items-center gap-3 rounded-[12px] border border-[#E5E5E5] bg-white p-3 transition-colors duration-150 hover:border-[#111111] sm:w-auto sm:p-4"
+              >
+                <CategoryVisual
+                  category={cat}
+                  size="lg"
+                  className="transition-transform duration-200 group-hover:scale-105"
+                />
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-[#111111]">
+                    {cat.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#666666]">Explore &rarr;</p>
+                </div>
+              </Link>
+            ))}
           </div>
         )}
       </section>
@@ -402,6 +395,44 @@ export default function HomePage() {
                 </Link>
               </div>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* On Sale (hidden when no active discounted products exist) */}
+      {!loading && saleProducts.length > 0 && (
+        <section className="space-y-5">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#666666]">
+                Limited Offers
+              </p>
+              <h2 className="mt-1 text-xl font-semibold text-[#111111] md:text-2xl">
+                On Sale
+              </h2>
+            </div>
+            <Link
+              href="/products?onSale=true"
+              className="text-sm font-medium text-[#111111] underline"
+            >
+              View All Sale Products
+            </Link>
+          </div>
+
+          {/* Mobile Swipeable Sale Cards */}
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:hidden">
+            {saleProducts.map((product) => (
+              <div key={product._id} className="w-[66%] shrink-0 snap-start">
+                <ProductCard product={product} />
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Sale Grid */}
+          <div className="hidden grid-cols-4 gap-5 md:grid">
+            {saleProducts.slice(0, 4).map((product) => (
+              <ProductCard key={product._id} product={product} />
+            ))}
           </div>
         </section>
       )}

@@ -24,6 +24,9 @@ export async function getProducts(params = {}) {
   if (params.maxPrice !== undefined && params.maxPrice !== '') {
     query.set('maxPrice', String(params.maxPrice));
   }
+  if (params.onSale === true || params.onSale === 'true') {
+    query.set('onSale', 'true');
+  }
 
   const queryString = query.toString();
   const endpoint = queryString ? `/products?${queryString}` : '/products';

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Badge from '@/components/ui/Badge';
 import { Alert, EmptyState } from '@/components/ui/Feedback';
 import Modal from '@/components/ui/Modal';
+import { useToast } from '@/context/ToastContext';
 import {
   createAdminProduct,
   deleteAdminProduct,
@@ -21,12 +22,15 @@ const EMPTY_FORM = {
   stock: '',
   image: '',
   category: '',
+  discountEnabled: false,
+  discountPercentage: '',
 };
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 export default function AdminProductsPage() {
+  const toast = useToast();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -137,6 +141,10 @@ export default function AdminProductsPage() {
         typeof prod.category === 'object'
           ? prod.category?._id || ''
           : prod.category || '',
+      discountEnabled: Boolean(prod.discountEnabled),
+      discountPercentage: prod.discountPercentage
+        ? String(prod.discountPercentage)
+        : '',
     });
     setFieldErrors({});
     setUploadError('');
@@ -164,12 +172,16 @@ export default function AdminProductsPage() {
     setUploadError('');
 
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setUploadError('Only JPG, PNG, and WebP images are allowed.');
+      const msg = 'Only JPG, PNG, and WebP images are allowed.';
+      setUploadError(msg);
+      toast.error(msg);
       return;
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
-      setUploadError('Image size must be 2 MB or less.');
+      const msg = 'Image size must be 2 MB or less.';
+      setUploadError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -181,8 +193,11 @@ export default function AdminProductsPage() {
       }
       setForm((prev) => ({ ...prev, image: data.imageUrl }));
       setFieldErrors((prev) => ({ ...prev, image: '' }));
+      toast.success('Product image uploaded.');
     } catch (err) {
-      setUploadError(err.message || 'Image upload failed');
+      const msg = err.message || 'Image upload failed';
+      setUploadError(msg);
+      toast.error(msg);
     } finally {
       setUploadingImage(false);
     }
@@ -211,6 +226,19 @@ export default function AdminProductsPage() {
       errs.description = 'Product description is required.';
     }
 
+    if (form.discountEnabled) {
+      const pct = Number(form.discountPercentage);
+      if (
+        form.discountPercentage === '' ||
+        !Number.isInteger(pct) ||
+        pct < 1 ||
+        pct > 99
+      ) {
+        errs.discountPercentage =
+          'Discount percentage must be a whole number from 1 to 99.';
+      }
+    }
+
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -220,7 +248,10 @@ export default function AdminProductsPage() {
     setError('');
     setSuccess('');
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      toast.error('Please fix the highlighted form errors.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -231,21 +262,32 @@ export default function AdminProductsPage() {
         stock: Number(form.stock),
         image: form.image.trim(),
         category: form.category,
+        discountEnabled: Boolean(form.discountEnabled),
+        discountPercentage: form.discountEnabled
+          ? Number(form.discountPercentage)
+          : 0,
       };
 
       if (editingId) {
         await updateAdminProduct(editingId, payload);
         setSuccess('Product updated successfully.');
+        toast.success('Product updated successfully.');
       } else {
         await createAdminProduct(payload);
         setSuccess('Product created successfully.');
+        toast.success('Product created successfully.');
       }
       setModalOpen(false);
       setEditingId(null);
       setForm(EMPTY_FORM);
+      setFieldErrors({});
+      setUploadError('');
+      setShowUrlInput(false);
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err.message || 'Failed to save product');
+      const msg = err.message || 'Failed to save product';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -378,8 +420,9 @@ export default function AdminProductsPage() {
                     </p>
                     <p className="text-xs text-[#666666]">
                       {prod.category?.name || 'General'} &middot; $
-                      {Number(prod.price || 0).toFixed(2)} &middot; Stock:{' '}
-                      {prod.stock}
+                      {Number(prod.effectivePrice ?? prod.price ?? 0).toFixed(2)}
+                      {prod.isOnSale && ` (-${prod.discountPercentage}%)`} &middot;
+                      Stock: {prod.stock}
                     </p>
                   </div>
                   <Badge variant={prod.isActive ? 'success' : 'neutral'}>
@@ -439,7 +482,17 @@ export default function AdminProductsPage() {
                       {prod.category?.name || '—'}
                     </td>
                     <td className="px-4 py-3 font-medium text-[#111111]">
-                      ${Number(prod.price || 0).toFixed(2)}
+                      <span>
+                        ${Number(prod.effectivePrice ?? prod.price ?? 0).toFixed(2)}
+                      </span>
+                      {prod.isOnSale && (
+                        <span className="ml-1.5 text-xs text-[#666666]">
+                          <span className="line-through">
+                            ${Number(prod.price || 0).toFixed(2)}
+                          </span>{' '}
+                          (-{prod.discountPercentage}%)
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[#111111]">{prod.stock}</td>
                     <td className="px-4 py-3">
@@ -726,6 +779,93 @@ export default function AdminProductsPage() {
               <p className="mt-1 text-xs text-red-700">
                 {fieldErrors.description}
               </p>
+            )}
+          </div>
+
+          {/* Optional Discount Configuration */}
+          <div className="space-y-3 rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] p-4">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[#111111]">
+                Enable Discount
+              </span>
+              <input
+                type="checkbox"
+                checked={form.discountEnabled}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setForm((f) => ({
+                    ...f,
+                    discountEnabled: checked,
+                    discountPercentage: checked ? f.discountPercentage : '',
+                  }));
+                  setFieldErrors((fe) => ({
+                    ...fe,
+                    discountPercentage: '',
+                  }));
+                }}
+                className="h-4 w-4 accent-[#111111]"
+              />
+            </label>
+
+            {form.discountEnabled && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-[#111111]">
+                    Discount Percentage (1–99%)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    step="1"
+                    value={form.discountPercentage}
+                    onChange={(e) => {
+                      setForm((f) => ({
+                        ...f,
+                        discountPercentage: e.target.value,
+                      }));
+                      setFieldErrors((fe) => ({
+                        ...fe,
+                        discountPercentage: '',
+                      }));
+                    }}
+                    placeholder="20"
+                    className="mt-1 h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  />
+                  {fieldErrors.discountPercentage && (
+                    <p className="mt-1 text-xs text-red-700">
+                      {fieldErrors.discountPercentage}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col justify-center rounded-[10px] border border-[#E5E5E5] bg-white px-3 py-2 text-xs">
+                  <span className="text-[#666666]">Price Preview</span>
+                  {form.price !== '' && !Number.isNaN(Number(form.price)) ? (
+                    <div className="mt-1 flex items-baseline gap-2">
+                      <span className="text-sm font-semibold text-[#111111]">
+                        $
+                        {(
+                          Math.round(
+                            Number(form.price) *
+                              (1 -
+                                (Number(form.discountPercentage) || 0) /
+                                  100) *
+                              100
+                          ) / 100
+                        ).toFixed(2)}
+                      </span>
+                      <span className="text-[#666666] line-through">
+                        ${Number(form.price).toFixed(2)}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="mt-1 text-[#666666]">
+                      Enter product price
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
