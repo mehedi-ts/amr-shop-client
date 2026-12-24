@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import Badge from '@/components/ui/Badge';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { getProductById } from '@/services/product.service';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
@@ -27,12 +29,11 @@ function ProductDetailsContent() {
 
     const loadProduct = async () => {
       if (!id) return;
-      setLoading(true);
-      setError('');
       try {
         const data = await getProductById(id);
         if (isMounted) {
           setProduct(data);
+          setError('');
         }
       } catch (err) {
         if (isMounted) {
@@ -53,19 +54,21 @@ function ProductDetailsContent() {
   }, [id]);
 
   const handleAddToCart = async () => {
-    if (!product) return;
+    if (!product || adding) return;
     setCartMessage('');
     setCartError('');
 
     if (!isAuthenticated) {
-      router.push(`/login?redirect=${encodeURIComponent(`/products/${product._id}`)}`);
+      router.push(
+        `/login?redirect=${encodeURIComponent(`/products/${product._id}`)}`
+      );
       return;
     }
 
     setAdding(true);
     try {
       await addItem(product._id, quantity);
-      setCartMessage('Added to cart successfully.');
+      setCartMessage('Added to cart.');
     } catch (err) {
       setCartError(err.message || 'Could not add item to cart');
     } finally {
@@ -75,117 +78,126 @@ function ProductDetailsContent() {
 
   if (loading) {
     return (
-      <p className="py-12 text-center text-sm text-gray-500">
-        Loading product details...
-      </p>
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+        <div className="aspect-square w-full animate-pulse rounded-[12px] bg-[#F0F0F0]" />
+        <div className="space-y-4">
+          <div className="h-4 w-24 animate-pulse rounded bg-[#F0F0F0]" />
+          <div className="h-8 w-3/4 animate-pulse rounded bg-[#F0F0F0]" />
+          <div className="h-6 w-28 animate-pulse rounded bg-[#F0F0F0]" />
+          <div className="h-24 w-full animate-pulse rounded bg-[#F0F0F0]" />
+        </div>
+      </div>
     );
   }
 
   if (error || !product) {
     return (
-      <div className="mx-auto max-w-lg rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">
-          {error || 'Product not found'}
-        </h1>
-        <p className="mt-2 text-sm text-gray-600">
-          The product you are looking for may be unavailable or the link may be
-          invalid.
-        </p>
-        <Link
-          href="/products"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Back to Products
-        </Link>
-      </div>
+      <EmptyState
+        title={error || 'Product not found'}
+        description="This product may be unavailable or the link may be invalid."
+        action={
+          <Link
+            href="/products"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
+          >
+            Back to Products
+          </Link>
+        }
+      />
     );
   }
 
   const categoryName =
     typeof product.category === 'object' && product.category?.name
       ? product.category.name
-      : 'Uncategorized';
+      : 'General';
   const stockCount = Number(product.stock || 0);
   const isAvailable = product.isActive !== false && stockCount > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20 md:pb-0">
       <Link
         href="/products"
-        className="inline-block text-sm font-medium text-gray-600 hover:text-gray-900"
+        className="inline-flex min-h-[44px] items-center text-sm font-medium text-[#666666] hover:text-[#111111]"
       >
         &larr; Back to Products
       </Link>
 
-      <div className="grid grid-cols-1 gap-8 rounded-lg border border-gray-200 bg-white p-6 md:grid-cols-2 md:p-8">
-        <div className="aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
-          <img
-            src={product.image}
-            alt={product.name}
-            className="h-full w-full object-cover"
-          />
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+        <div className="overflow-hidden rounded-[12px] border border-[#E5E5E5] bg-[#F7F7F7] p-6 md:col-span-6">
+          <div className="aspect-square w-full">
+            <img
+              src={product.image}
+              alt={product.name}
+              className="h-full w-full object-contain"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col justify-between space-y-6">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <div className="flex flex-col justify-between space-y-6 md:col-span-6">
+          <div className="space-y-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
               {categoryName}
-            </span>
+            </p>
 
-            <h1 className="mt-2 text-2xl font-bold text-gray-900 sm:text-3xl">
+            <h1 className="text-[24px] font-semibold leading-tight text-[#111111] md:text-[32px]">
               {product.name}
             </h1>
 
-            <p className="mt-4 text-2xl font-bold text-gray-900">
-              ${Number(product.price || 0).toFixed(2)}
-            </p>
-
-            <div className="mt-3">
-              <span
-                className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${
-                  isAvailable
-                    ? 'bg-green-50 text-green-700'
-                    : 'bg-red-50 text-red-700'
-                }`}
-              >
+            <div className="flex items-center gap-3">
+              <p className="text-2xl font-semibold text-[#111111]">
+                ${Number(product.price || 0).toFixed(2)}
+              </p>
+              <Badge variant={isAvailable ? 'success' : 'danger'}>
                 {isAvailable ? `${stockCount} in stock` : 'Out of stock'}
-              </span>
+              </Badge>
             </div>
 
-            <div className="mt-6 border-t border-gray-200 pt-4">
-              <h2 className="text-sm font-semibold text-gray-900">
+            <div className="border-t border-[#E5E5E5] pt-4">
+              <h2 className="text-sm font-semibold text-[#111111]">
                 Description
               </h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600">
+              <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#666666]">
                 {product.description}
               </p>
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-gray-200 pt-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="qty" className="text-sm font-medium text-gray-700">
+          {/* Desktop Purchase Controls */}
+          <div className="hidden space-y-3 border-t border-[#E5E5E5] pt-5 md:block">
+            <div className="flex items-center gap-3">
+              <label htmlFor="qty-desktop" className="text-sm font-medium text-[#111111]">
                 Quantity
               </label>
-              <input
-                id="qty"
-                type="number"
-                min={1}
-                max={Math.max(1, stockCount)}
-                disabled={!isAvailable || adding}
-                value={quantity}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  setQuantity(Number.isNaN(val) || val < 1 ? 1 : val);
-                }}
-                className="w-20 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none disabled:bg-gray-100"
-              />
+              <div className="inline-flex items-center rounded-[10px] border border-[#E5E5E5] bg-white">
+                <button
+                  type="button"
+                  disabled={!isAvailable || adding || quantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="h-11 w-11 text-base font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
+                >
+                  -
+                </button>
+                <span className="w-10 text-center text-sm font-medium">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={!isAvailable || adding || quantity >= stockCount}
+                  onClick={() => setQuantity((q) => Math.min(stockCount, q + 1))}
+                  aria-label="Increase quantity"
+                  className="h-11 w-11 text-base font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
 
               <button
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!isAvailable || adding}
-                className="flex-1 rounded-md bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-[44px] flex-1 rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white transition-colors hover:bg-black/85 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {!isAvailable
                   ? 'Unavailable'
@@ -196,20 +208,70 @@ function ProductDetailsContent() {
             </div>
 
             {cartMessage && (
-              <p role="status" className="text-sm text-green-700">
+              <Alert type="success">
                 {cartMessage}{' '}
-                <Link href="/cart" className="font-medium underline">
+                <Link href="/cart" className="font-semibold underline">
                   View Cart
                 </Link>
-              </p>
+              </Alert>
             )}
-
-            {cartError && (
-              <p role="alert" className="text-sm text-red-600">
-                {cartError}
-              </p>
-            )}
+            {cartError && <Alert type="error">{cartError}</Alert>}
           </div>
+        </div>
+      </div>
+
+      {/* Mobile Feedback */}
+      <div className="space-y-2 md:hidden">
+        {cartMessage && (
+          <Alert type="success">
+            {cartMessage}{' '}
+            <Link href="/cart" className="font-semibold underline">
+              View Cart
+            </Link>
+          </Alert>
+        )}
+        {cartError && <Alert type="error">{cartError}</Alert>}
+      </div>
+
+      {/* Mobile Sticky Purchase Bar (positioned above fixed bottom nav) */}
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[#E5E5E5] bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center rounded-[10px] border border-[#E5E5E5] bg-white">
+            <button
+              type="button"
+              disabled={!isAvailable || adding || quantity <= 1}
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              aria-label="Decrease quantity"
+              className="h-11 w-11 text-base font-medium text-[#111111] disabled:opacity-40"
+            >
+              -
+            </button>
+            <span className="w-8 text-center text-sm font-medium">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              disabled={!isAvailable || adding || quantity >= stockCount}
+              onClick={() => setQuantity((q) => Math.min(stockCount, q + 1))}
+              aria-label="Increase quantity"
+              className="h-11 w-11 text-base font-medium text-[#111111] disabled:opacity-40"
+            >
+              +
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={!isAvailable || adding}
+            className="min-h-[44px] flex-1 rounded-[10px] bg-[#111111] px-4 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {!isAvailable
+              ? 'Unavailable'
+              : adding
+              ? 'Adding...'
+              : `Add to Cart · $${(Number(product.price || 0) * quantity).toFixed(2)}`}
+          </button>
         </div>
       </div>
     </div>
@@ -220,7 +282,7 @@ export default function ProductDetailsPage() {
   return (
     <Suspense
       fallback={
-        <p className="py-12 text-center text-sm text-gray-500">
+        <p className="py-12 text-center text-sm text-[#666666]">
           Loading product details...
         </p>
       }

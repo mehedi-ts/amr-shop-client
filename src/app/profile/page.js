@@ -2,11 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import Badge from '@/components/ui/Badge';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 import { getProfile, updateProfile } from '@/services/user.service';
 
 export default function ProfilePage() {
-  const { isAuthenticated, loading: authLoading, setUser } = useAuth();
+  const { isAuthenticated, loading: authLoading, setUser, logout } = useAuth();
+  const router = useRouter();
 
   const [profile, setProfile] = useState(null);
   const [name, setName] = useState('');
@@ -68,9 +72,14 @@ export default function ProfilePage() {
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    router.push('/login');
+  };
+
   if (authLoading || (isAuthenticated && loading)) {
     return (
-      <p className="py-12 text-center text-sm text-gray-500">
+      <p className="py-12 text-center text-sm text-[#666666]">
         Loading your profile...
       </p>
     );
@@ -78,64 +87,69 @@ export default function ProfilePage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">Profile</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Please log in to view and manage your profile.
-        </p>
-        <Link
-          href="/login?redirect=/profile"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Login
-        </Link>
-      </div>
+      <EmptyState
+        title="Sign in to view your profile"
+        description="Log in to manage your account details and track your orders."
+        action={
+          <Link
+            href="/login?redirect=/profile"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+          >
+            Login
+          </Link>
+        }
+      />
     );
   }
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[32px]">
+          Account
+        </h1>
         <Link
           href="/orders"
-          className="text-sm font-medium text-gray-700 underline hover:text-gray-900"
+          className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7]"
         >
-          View My Orders
+          Order History
         </Link>
       </div>
 
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <Alert type="error">{error}</Alert>
+      <Alert type="success">{success}</Alert>
 
-      {success && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {success}
-        </div>
-      )}
-
-      <div className="rounded-lg border border-gray-200 bg-white p-6 space-y-6">
-        <div className="grid grid-cols-1 gap-4 border-b border-gray-200 pb-4 text-sm sm:grid-cols-2">
+      <div className="space-y-6 rounded-[12px] border border-[#E5E5E5] bg-white p-5 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 border-b border-[#E5E5E5] pb-5 text-sm sm:grid-cols-2">
           <div>
-            <p className="text-xs uppercase text-gray-500">Email</p>
-            <p className="mt-1 font-medium text-gray-900">{profile?.email}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-gray-500">Role</p>
-            <p className="mt-1 font-medium capitalize text-gray-900">{profile?.role}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-gray-500">Account Status</p>
-            <p className="mt-1 font-medium text-gray-900">
-              {profile?.isBlocked ? 'Blocked' : 'Active'}
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
+              Email
             </p>
+            <p className="mt-1 font-medium text-[#111111]">{profile?.email}</p>
           </div>
           <div>
-            <p className="text-xs uppercase text-gray-500">Member Since</p>
-            <p className="mt-1 font-medium text-gray-900">
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
+              Role
+            </p>
+            <div className="mt-1">
+              <Badge variant="neutral">{profile?.role}</Badge>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
+              Status
+            </p>
+            <div className="mt-1">
+              <Badge variant={profile?.isBlocked ? 'danger' : 'success'}>
+                {profile?.isBlocked ? 'Blocked' : 'Active'}
+              </Badge>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
+              Member Since
+            </p>
+            <p className="mt-1 font-medium text-[#111111]">
               {profile?.createdAt
                 ? new Date(profile.createdAt).toLocaleDateString('en-US', {
                     year: 'numeric',
@@ -149,7 +163,10 @@ export default function ProfilePage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+            <label
+              htmlFor="name"
+              className="block text-sm font-medium text-[#111111]"
+            >
               Full Name
             </label>
             <input
@@ -157,20 +174,29 @@ export default function ProfilePage() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Save Changes'}
-          </button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-[44px] rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white transition-colors hover:bg-black/85 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Changes'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-5 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] md:hidden"
+            >
+              Logout
+            </button>
+          </div>
         </form>
       </div>
     </div>
   );
 }
-

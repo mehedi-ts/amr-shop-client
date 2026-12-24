@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Badge from '@/components/ui/Badge';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import {
   createAdminCategory,
   deleteAdminCategory,
@@ -27,7 +29,11 @@ export default function AdminCategoriesPage() {
     let isMounted = true;
     const loadCategories = async () => {
       try {
-        const res = await getAdminCategories({ page: 1, limit: 50, search: appliedSearch });
+        const res = await getAdminCategories({
+          page: 1,
+          limit: 50,
+          search: appliedSearch,
+        });
         if (isMounted) {
           setCategories(res?.items || []);
           setError('');
@@ -101,26 +107,32 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Manage Categories</h1>
+      <div>
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[30px]">
+          Categories
+        </h1>
+        <p className="mt-1 text-sm text-[#666666]">
+          Organize products into active store categories.
+        </p>
+      </div>
 
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {success}
-        </div>
-      )}
+      <Alert type="error">{error}</Alert>
+      <Alert type="success">{success}</Alert>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-[12px] border border-[#E5E5E5] bg-white p-5"
+      >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-gray-900">
+          <h2 className="text-base font-semibold text-[#111111]">
             {editingId ? 'Edit Category' : 'Create Category'}
           </h2>
           {editingId && (
-            <button type="button" onClick={resetForm} className="text-xs font-medium text-gray-600 underline">
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-medium text-[#666666] underline hover:text-[#111111]"
+            >
               Cancel Edit
             </button>
           )}
@@ -128,21 +140,27 @@ export default function AdminCategoriesPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-gray-700">Name</label>
+            <label className="block text-xs font-medium text-[#111111]">
+              Name
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              placeholder="Electronics"
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700">Description (optional)</label>
+            <label className="block text-xs font-medium text-[#111111]">
+              Description (optional)
+            </label>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              placeholder="Short description..."
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
             />
           </div>
         </div>
@@ -150,9 +168,13 @@ export default function AdminCategoriesPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="min-h-[44px] rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white transition-colors hover:bg-black/85 disabled:opacity-50"
         >
-          {submitting ? 'Saving...' : editingId ? 'Update Category' : 'Create Category'}
+          {submitting
+            ? 'Saving...'
+            : editingId
+            ? 'Update Category'
+            : 'Create Category'}
         </button>
       </form>
 
@@ -161,82 +183,134 @@ export default function AdminCategoriesPage() {
           e.preventDefault();
           setAppliedSearch(search.trim());
         }}
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row"
       >
         <input
-          type="text"
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search categories..."
-          className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+          className="h-11 flex-1 rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
         />
-        <button type="submit" className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white">
+        <button
+          type="submit"
+          className="min-h-[44px] rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
+        >
           Search
         </button>
       </form>
 
       {loading ? (
-        <p className="text-sm text-gray-500">Loading categories...</p>
+        <p className="text-sm text-[#666666]">Loading categories...</p>
       ) : categories.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          No categories found.
-        </p>
+        <EmptyState
+          title="No categories found"
+          description="Create a category above before adding products."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {categories.map((cat) => (
-                <tr key={cat._id}>
-                  <td className="px-4 py-3 font-medium text-gray-900">{cat.name}</td>
-                  <td className="px-4 py-3 text-gray-600">{cat.description || '—'}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        cat.isActive ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {cat.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right space-x-3">
+        <>
+          {/* Mobile Cards */}
+          <div className="space-y-3 md:hidden">
+            {categories.map((cat) => (
+              <div
+                key={cat._id}
+                className="space-y-3 rounded-[12px] border border-[#E5E5E5] bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-[#111111]">{cat.name}</p>
+                    <p className="text-xs text-[#666666]">
+                      {cat.description || 'No description'}
+                    </p>
+                  </div>
+                  <Badge variant={cat.isActive ? 'success' : 'neutral'}>
+                    {cat.isActive ? 'Active' : 'Inactive'}
+                  </Badge>
+                </div>
+                <div className="flex gap-3 border-t border-[#E5E5E5] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(cat._id);
+                      setName(cat.name || '');
+                      setDescription(cat.description || '');
+                      setError('');
+                      setSuccess('');
+                    }}
+                    className="min-h-[44px] text-xs font-medium text-[#111111] underline"
+                  >
+                    Edit
+                  </button>
+                  {cat.isActive && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingId(cat._id);
-                        setName(cat.name || '');
-                        setDescription(cat.description || '');
-                        setError('');
-                        setSuccess('');
-                      }}
-                      className="text-xs font-medium text-blue-600 hover:underline"
+                      onClick={() => handleDeactivate(cat)}
+                      className="min-h-[44px] text-xs font-medium text-red-700 underline"
                     >
-                      Edit
+                      Deactivate
                     </button>
-                    {cat.isActive && (
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto rounded-[12px] border border-[#E5E5E5] bg-white md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E5E5E5] bg-[#F7F7F7] text-xs uppercase text-[#666666]">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E5E5]">
+                {categories.map((cat) => (
+                  <tr key={cat._id} className="hover:bg-[#F7F7F7]">
+                    <td className="px-4 py-3 font-medium text-[#111111]">
+                      {cat.name}
+                    </td>
+                    <td className="px-4 py-3 text-[#666666]">
+                      {cat.description || '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant={cat.isActive ? 'success' : 'neutral'}>
+                        {cat.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </td>
+                    <td className="space-x-4 px-4 py-3 text-right">
                       <button
                         type="button"
-                        onClick={() => handleDeactivate(cat)}
-                        className="text-xs font-medium text-red-600 hover:underline"
+                        onClick={() => {
+                          setEditingId(cat._id);
+                          setName(cat.name || '');
+                          setDescription(cat.description || '');
+                          setError('');
+                          setSuccess('');
+                        }}
+                        className="text-xs font-medium text-[#111111] underline"
                       >
-                        Deactivate
+                        Edit
                       </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      {cat.isActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeactivate(cat)}
+                          className="text-xs font-medium text-red-700 underline"
+                        >
+                          Deactivate
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
 }
-

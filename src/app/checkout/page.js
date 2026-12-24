@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
 import { createCheckout } from '@/services/order.service';
@@ -96,7 +97,7 @@ export default function CheckoutPage() {
 
   if (authLoading || cartLoading) {
     return (
-      <p className="py-12 text-center text-sm text-gray-500">
+      <p className="py-12 text-center text-sm text-[#666666]">
         Loading checkout...
       </p>
     );
@@ -104,75 +105,67 @@ export default function CheckoutPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">Checkout</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Please log in to complete your order.
-        </p>
-        <Link
-          href="/login?redirect=/checkout"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Login
-        </Link>
-      </div>
+      <EmptyState
+        title="Sign in to checkout"
+        description="Please log in to complete your purchase."
+        action={
+          <Link
+            href="/login?redirect=/checkout"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+          >
+            Login
+          </Link>
+        }
+      />
     );
   }
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">Your cart is empty</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Add products to your cart before checking out.
-        </p>
-        <Link
-          href="/products"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Browse Products
-        </Link>
-      </div>
+      <EmptyState
+        title="Your cart is empty"
+        description="Add products to your cart before checking out."
+        action={
+          <Link
+            href="/products"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+          >
+            Shop Products
+          </Link>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Checkout</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Enter your shipping details to proceed to Stripe Test Checkout.
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[34px]">
+          Checkout
+        </h1>
+        <p className="mt-1 text-sm text-[#666666]">
+          Enter your shipping details to continue to Stripe Test Checkout.
         </p>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
+      <Alert type="error">{error}</Alert>
 
       {hasUnavailableItems && (
-        <div
-          role="alert"
-          className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
-        >
+        <Alert type="warning">
           Your cart contains unavailable or over-stock items.{' '}
-          <Link href="/cart" className="font-medium underline">
+          <Link href="/cart" className="font-semibold underline">
             Return to Cart
           </Link>{' '}
-          to fix them before checking out.
-        </div>
+          to update them before checking out.
+        </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-lg border border-gray-200 bg-white p-6 lg:col-span-2"
+          className="space-y-4 rounded-[12px] border border-[#E5E5E5] bg-white p-5 sm:p-6 lg:col-span-8"
         >
-          <h2 className="text-lg font-semibold text-gray-900">
+          <h2 className="text-lg font-semibold text-[#111111]">
             Shipping Address
           </h2>
 
@@ -180,7 +173,7 @@ export default function CheckoutPage() {
             <div>
               <label
                 htmlFor="fullName"
-                className="block text-sm font-medium text-gray-700"
+                className="block text-sm font-medium text-[#111111]"
               >
                 Full Name
               </label>
@@ -188,17 +181,18 @@ export default function CheckoutPage() {
                 id="fullName"
                 name="fullName"
                 type="text"
+                autoComplete="name"
                 value={shippingAddress.fullName}
                 onChange={handleChange}
                 placeholder="Amr Customer"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="phone"
-                className="block text-sm font-medium text-gray-700"
+                className="block text-sm font-medium text-[#111111]"
               >
                 Phone Number
               </label>
@@ -206,10 +200,11 @@ export default function CheckoutPage() {
                 id="phone"
                 name="phone"
                 type="tel"
+                autoComplete="tel"
                 value={shippingAddress.phone}
                 onChange={handleChange}
                 placeholder="+8801700000000"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             </div>
           </div>
@@ -217,7 +212,7 @@ export default function CheckoutPage() {
           <div>
             <label
               htmlFor="addressLine"
-              className="block text-sm font-medium text-gray-700"
+              className="block text-sm font-medium text-[#111111]"
             >
               Address Line
             </label>
@@ -225,10 +220,11 @@ export default function CheckoutPage() {
               id="addressLine"
               name="addressLine"
               type="text"
+              autoComplete="street-address"
               value={shippingAddress.addressLine}
               onChange={handleChange}
               placeholder="123 Main Street"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
 
@@ -236,7 +232,7 @@ export default function CheckoutPage() {
             <div>
               <label
                 htmlFor="city"
-                className="block text-sm font-medium text-gray-700"
+                className="block text-sm font-medium text-[#111111]"
               >
                 City
               </label>
@@ -244,17 +240,18 @@ export default function CheckoutPage() {
                 id="city"
                 name="city"
                 type="text"
+                autoComplete="address-level2"
                 value={shippingAddress.city}
                 onChange={handleChange}
                 placeholder="Dhaka"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="postalCode"
-                className="block text-sm font-medium text-gray-700"
+                className="block text-sm font-medium text-[#111111]"
               >
                 Postal Code
               </label>
@@ -262,17 +259,18 @@ export default function CheckoutPage() {
                 id="postalCode"
                 name="postalCode"
                 type="text"
+                autoComplete="postal-code"
                 value={shippingAddress.postalCode}
                 onChange={handleChange}
                 placeholder="1207"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="country"
-                className="block text-sm font-medium text-gray-700"
+                className="block text-sm font-medium text-[#111111]"
               >
                 Country
               </label>
@@ -280,10 +278,11 @@ export default function CheckoutPage() {
                 id="country"
                 name="country"
                 type="text"
+                autoComplete="country-name"
                 value={shippingAddress.country}
                 onChange={handleChange}
                 placeholder="Bangladesh"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             </div>
           </div>
@@ -291,32 +290,34 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={submitting || hasUnavailableItems}
-            className="w-full rounded-md bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[44px] w-full rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white transition-colors hover:bg-black/85 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Redirecting to Stripe...' : 'Pay with Stripe'}
           </button>
         </form>
 
-        <aside className="h-fit rounded-lg border border-gray-200 bg-white p-6">
-          <h2 className="text-lg font-bold text-gray-900">Order Summary</h2>
+        <aside className="h-fit rounded-[12px] border border-[#E5E5E5] bg-[#F7F7F7] p-6 lg:col-span-4">
+          <h2 className="text-lg font-semibold text-[#111111]">
+            Order Summary
+          </h2>
 
-          <ul className="mt-4 divide-y divide-gray-200">
+          <ul className="mt-4 divide-y divide-[#E5E5E5]">
             {items.map((item) => (
               <li
                 key={item.productId}
-                className="flex items-center justify-between py-2.5 text-sm"
+                className="flex items-center justify-between gap-2 py-2.5 text-sm"
               >
-                <span className="text-gray-700">
+                <span className="truncate text-[#666666]">
                   {item.name} &times; {item.quantity}
                 </span>
-                <span className="font-medium text-gray-900">
+                <span className="shrink-0 font-medium text-[#111111]">
                   ${Number(item.lineTotal || 0).toFixed(2)}
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-4 text-base font-bold text-gray-900">
+          <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E5] pt-4 text-base font-semibold text-[#111111]">
             <span>Subtotal</span>
             <span>${Number(subtotal || 0).toFixed(2)}</span>
           </div>
@@ -325,4 +326,3 @@ export default function CheckoutPage() {
     </div>
   );
 }
-

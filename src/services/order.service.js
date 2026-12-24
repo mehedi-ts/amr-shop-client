@@ -26,6 +26,16 @@ export async function getMyOrderById(id) {
   return response.data?.order || null;
 }
 
+export async function verifyOrderPayment(id) {
+  const response = await apiRequest(
+    `/orders/${encodeURIComponent(id)}/verify-payment`,
+    {
+      method: 'POST',
+    }
+  );
+  return response.data?.order || null;
+}
+
 export async function cancelMyOrder(id) {
   const response = await apiRequest(`/orders/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',

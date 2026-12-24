@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Badge from '@/components/ui/Badge';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 import {
   getAdminUsers,
@@ -25,7 +27,11 @@ export default function AdminUsersPage() {
     let isMounted = true;
     const loadUsers = async () => {
       try {
-        const res = await getAdminUsers({ page, limit: 10, search: appliedSearch });
+        const res = await getAdminUsers({
+          page,
+          limit: 10,
+          search: appliedSearch,
+        });
         if (isMounted) {
           setUsers(res?.items || []);
           setPagination(res?.pagination || { page: 1, totalPages: 1, total: 0 });
@@ -78,18 +84,17 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Manage Users</h1>
+      <div>
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[30px]">
+          Users
+        </h1>
+        <p className="mt-1 text-sm text-[#666666]">
+          Manage customer and admin accounts.
+        </p>
+      </div>
 
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {success}
-        </div>
-      )}
+      <Alert type="error">{error}</Alert>
+      <Alert type="success">{success}</Alert>
 
       <form
         onSubmit={(e) => {
@@ -97,63 +102,59 @@ export default function AdminUsersPage() {
           setPage(1);
           setAppliedSearch(search.trim());
         }}
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row"
       >
         <input
-          type="text"
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or email..."
-          className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+          className="h-11 flex-1 rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
         />
-        <button type="submit" className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white">
+        <button
+          type="submit"
+          className="min-h-[44px] rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
+        >
           Search
         </button>
       </form>
 
       {loading ? (
-        <p className="text-sm text-gray-500">Loading users...</p>
+        <p className="text-sm text-[#666666]">Loading users...</p>
       ) : users.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          No users found.
-        </p>
+        <EmptyState title="No users found" />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {users.map((u) => {
-                const isSelf = currentUser?.id === u._id;
-                return (
-                  <tr key={u._id}>
-                    <td className="px-4 py-3 font-medium text-gray-900">
-                      {u.name} {isSelf && <span className="text-xs text-gray-500">(You)</span>}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">{u.email}</td>
-                    <td className="px-4 py-3 capitalize">{u.role}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          u.isBlocked ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'
-                        }`}
-                      >
-                        {u.isBlocked ? 'Blocked' : 'Active'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-3">
+        <>
+          {/* Mobile Cards */}
+          <div className="space-y-3 md:hidden">
+            {users.map((u) => {
+              const isSelf = currentUser?.id === u._id;
+              return (
+                <div
+                  key={u._id}
+                  className="space-y-3 rounded-[12px] border border-[#E5E5E5] bg-white p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#111111]">
+                        {u.name} {isSelf && '(You)'}
+                      </p>
+                      <p className="truncate text-xs text-[#666666]">
+                        {u.email}
+                      </p>
+                    </div>
+                    <Badge variant={u.isBlocked ? 'danger' : 'success'}>
+                      {u.isBlocked ? 'Blocked' : 'Active'}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#E5E5E5] pt-2.5">
+                    <Badge variant="neutral">{u.role}</Badge>
+                    <div className="flex gap-4">
                       <button
                         type="button"
                         disabled={isSelf}
                         onClick={() => handleRoleChange(u)}
-                        className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-40"
+                        className="min-h-[44px] text-xs font-medium text-[#111111] underline disabled:opacity-40"
                       >
                         Make {u.role === 'admin' ? 'Customer' : 'Admin'}
                       </button>
@@ -161,22 +162,79 @@ export default function AdminUsersPage() {
                         type="button"
                         disabled={isSelf}
                         onClick={() => handleBlockToggle(u)}
-                        className="text-xs font-medium text-red-600 hover:underline disabled:opacity-40"
+                        className="min-h-[44px] text-xs font-medium text-red-700 underline disabled:opacity-40"
                       >
                         {u.isBlocked ? 'Unblock' : 'Block'}
                       </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto rounded-[12px] border border-[#E5E5E5] bg-white md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E5E5E5] bg-[#F7F7F7] text-xs uppercase text-[#666666]">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E5E5]">
+                {users.map((u) => {
+                  const isSelf = currentUser?.id === u._id;
+                  return (
+                    <tr key={u._id} className="hover:bg-[#F7F7F7]">
+                      <td className="px-4 py-3 font-medium text-[#111111]">
+                        {u.name}{' '}
+                        {isSelf && (
+                          <span className="text-xs text-[#666666]">(You)</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-[#666666]">{u.email}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant="neutral">{u.role}</Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant={u.isBlocked ? 'danger' : 'success'}>
+                          {u.isBlocked ? 'Blocked' : 'Active'}
+                        </Badge>
+                      </td>
+                      <td className="space-x-4 px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => handleRoleChange(u)}
+                          className="text-xs font-medium text-[#111111] underline disabled:opacity-40"
+                        >
+                          Make {u.role === 'admin' ? 'Customer' : 'Admin'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => handleBlockToggle(u)}
+                          className="text-xs font-medium text-red-700 underline disabled:opacity-40"
+                        >
+                          {u.isBlocked ? 'Unblock' : 'Block'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-sm">
-          <span>
+          <span className="text-[#666666]">
             Page {pagination.page} of {pagination.totalPages}
           </span>
           <div className="flex gap-2">
@@ -184,7 +242,7 @@ export default function AdminUsersPage() {
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-md border border-gray-300 bg-white px-3 py-1 disabled:opacity-50"
+              className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 disabled:opacity-40"
             >
               Previous
             </button>
@@ -192,7 +250,7 @@ export default function AdminUsersPage() {
               type="button"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-md border border-gray-300 bg-white px-3 py-1 disabled:opacity-50"
+              className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 disabled:opacity-40"
             >
               Next
             </button>
@@ -202,4 +260,3 @@ export default function AdminUsersPage() {
     </div>
   );
 }
-

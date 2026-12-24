@@ -1,8 +1,10 @@
+import { Suspense } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import Navbar from '@/components/Navbar';
+import MobileBottomNav from '@/components/MobileBottomNav';
 import Footer from '@/components/Footer';
 
 const geistSans = Geist({
@@ -17,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata = {
   title: 'Amr Shop',
-  description: 'Simple full-stack e-commerce store',
+  description: 'Simple monochrome e-commerce storefront',
 };
 
 export default function RootLayout({ children }) {
@@ -26,14 +28,19 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-gray-50 text-gray-900">
+      <body className="flex min-h-full flex-col bg-[#FFFFFF] text-[#111111]">
         <AuthProvider>
           <CartProvider>
-            <Navbar />
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+            <Suspense fallback={<div className="h-14 border-b border-[#E5E5E5] bg-white md:h-16" />}>
+              <Navbar />
+            </Suspense>
+            <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 md:py-8">
               {children}
             </main>
             <Footer />
+            <Suspense fallback={null}>
+              <MobileBottomNav />
+            </Suspense>
           </CartProvider>
         </AuthProvider>
       </body>

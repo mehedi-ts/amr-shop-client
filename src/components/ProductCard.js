@@ -4,51 +4,47 @@ export default function ProductCard({ product }) {
   const categoryName =
     typeof product.category === 'object' && product.category?.name
       ? product.category.name
-      : 'Uncategorized';
+      : 'Collection';
 
   const formattedPrice = Number(product.price || 0).toFixed(2);
   const inStock = Number(product.stock) > 0;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
-      <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
+    <Link
+      href={`/products/${product._id}`}
+      className="group flex flex-col overflow-hidden rounded-[12px] border border-[#E5E5E5] bg-white transition-colors duration-200 hover:border-[#111111] focus-visible:outline-2 focus-visible:outline-[#111111]"
+    >
+      <div className="aspect-[4/5] w-full overflow-hidden bg-[#F7F7F7] p-3">
         <img
           src={product.image}
           alt={product.name}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
         />
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
-          {categoryName}
-        </span>
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
+        <div>
+          <p className="truncate text-[11px] font-medium uppercase tracking-wider text-[#666666]">
+            {categoryName}
+          </p>
+          <h3 className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-[#111111] sm:text-[15px]">
+            {product.name}
+          </h3>
+        </div>
 
-        <h3 className="mt-1 truncate text-base font-semibold text-gray-900">
-          {product.name}
-        </h3>
-
-        <div className="mt-2 flex items-center justify-between">
-          <span className="text-lg font-bold text-gray-900">
+        <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-[#E5E5E5] pt-2.5">
+          <span className="text-sm font-semibold text-[#111111] sm:text-base">
             ${formattedPrice}
           </span>
           <span
-            className={`text-xs font-medium ${
-              inStock ? 'text-green-700' : 'text-red-600'
+            className={`text-[11px] font-medium ${
+              inStock ? 'text-[#666666]' : 'text-red-700'
             }`}
           >
-            {inStock ? `${product.stock} in stock` : 'Out of stock'}
+            {inStock ? 'In stock' : 'Sold out'}
           </span>
         </div>
-
-        <Link
-          href={`/products/${product._id}`}
-          className="mt-4 block w-full rounded-md border border-gray-900 px-3 py-2 text-center text-sm font-medium text-gray-900 hover:bg-gray-900 hover:text-white"
-        >
-          View Details
-        </Link>
       </div>
-    </article>
+    </Link>
   );
 }
-

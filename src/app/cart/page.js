@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
 
@@ -43,7 +44,7 @@ export default function CartPage() {
     setBusyProductId(productId);
     try {
       await removeItem(productId);
-      setActionSuccess('Item removed from cart.');
+      setActionSuccess('Item removed.');
     } catch (err) {
       setActionError(err.message || 'Could not remove item');
     } finally {
@@ -52,6 +53,7 @@ export default function CartPage() {
   };
 
   const handleClear = async () => {
+    if (!window.confirm('Clear all items from your cart?')) return;
     setActionError('');
     setActionSuccess('');
     setClearing(true);
@@ -67,7 +69,7 @@ export default function CartPage() {
 
   if (authLoading || cartLoading) {
     return (
-      <p className="py-12 text-center text-sm text-gray-500">
+      <p className="py-12 text-center text-sm text-[#666666]">
         Loading your cart...
       </p>
     );
@@ -75,124 +77,111 @@ export default function CartPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">Your Cart</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Please log in to view and manage your shopping cart.
-        </p>
-        <Link
-          href="/login?redirect=/cart"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Login
-        </Link>
-      </div>
+      <EmptyState
+        title="Sign in to view your cart"
+        description="Log in to save items and proceed to checkout."
+        action={
+          <Link
+            href="/login?redirect=/cart"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+          >
+            Login
+          </Link>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">Shopping Cart</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[34px]">
+          Shopping Cart
+        </h1>
 
         {items.length > 0 && (
           <button
             type="button"
             onClick={handleClear}
             disabled={clearing}
-            className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+            className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-50"
           >
             {clearing ? 'Clearing...' : 'Clear Cart'}
           </button>
         )}
       </div>
 
-      {(cartError || actionError) && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {actionError || cartError}
-        </div>
-      )}
-
-      {actionSuccess && (
-        <div
-          role="status"
-          className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700"
-        >
-          {actionSuccess}
-        </div>
-      )}
+      <Alert type="error">{actionError || cartError}</Alert>
+      <Alert type="success">{actionSuccess}</Alert>
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-10 text-center">
-          <p className="text-base font-medium text-gray-900">
-            Your cart is empty
-          </p>
-          <p className="mt-1 text-sm text-gray-500">
-            Browse our products and add items to your cart.
-          </p>
-          <Link
-            href="/products"
-            className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-          >
-            Browse Products
-          </Link>
-        </div>
+        <EmptyState
+          title="Your cart is empty"
+          description="Browse our catalog and add items to get started."
+          action={
+            <Link
+              href="/products"
+              className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+            >
+              Shop Products
+            </Link>
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-8">
             {items.map((item) => {
               const isBusy = busyProductId === item.productId;
               return (
                 <div
                   key={item.productId}
-                  className="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-[12px] border border-[#E5E5E5] bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-md bg-gray-100">
+                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] p-1.5">
                       {item.image ? (
                         <img
                           src={item.image}
                           alt={item.name}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
+                        <div className="flex h-full w-full items-center justify-center text-xs text-[#666666]">
                           No image
                         </div>
                       )}
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <Link
                         href={`/products/${item.productId}`}
-                        className="font-semibold text-gray-900 hover:underline"
+                        className="block truncate text-sm font-semibold text-[#111111] hover:underline sm:text-base"
                       >
                         {item.name}
                       </Link>
-                      <p className="mt-1 text-sm text-gray-600">
+                      <p className="mt-0.5 text-sm text-[#666666]">
                         ${Number(item.price || 0).toFixed(2)} each
                       </p>
                       {!item.isAvailable && (
-                        <p className="mt-1 text-xs font-medium text-red-600">
+                        <p className="mt-1 text-xs font-medium text-red-700">
                           {item.unavailableReason || 'Unavailable'}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                    <div className="inline-flex items-center rounded-[10px] border border-[#E5E5E5] bg-white">
                       <button
                         type="button"
-                        disabled={isBusy || item.quantity <= 1 || !item.isAvailable}
+                        disabled={
+                          isBusy || item.quantity <= 1 || !item.isAvailable
+                        }
                         onClick={() =>
                           handleQuantityChange(item.productId, item.quantity - 1)
                         }
                         aria-label="Decrease quantity"
-                        className="rounded-md border border-gray-300 px-2.5 py-1 text-sm disabled:opacity-40"
+                        className="h-11 w-11 text-base font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
                       >
                         -
                       </button>
@@ -210,13 +199,13 @@ export default function CartPage() {
                           handleQuantityChange(item.productId, item.quantity + 1)
                         }
                         aria-label="Increase quantity"
-                        className="rounded-md border border-gray-300 px-2.5 py-1 text-sm disabled:opacity-40"
+                        className="h-11 w-11 text-base font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
                       >
                         +
                       </button>
                     </div>
 
-                    <p className="w-24 text-right text-sm font-bold text-gray-900">
+                    <p className="w-20 text-right text-sm font-semibold text-[#111111] sm:text-base">
                       ${Number(item.lineTotal || 0).toFixed(2)}
                     </p>
 
@@ -224,7 +213,7 @@ export default function CartPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleRemove(item.productId)}
-                      className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                      className="min-h-[44px] px-2 text-xs font-medium text-[#666666] underline hover:text-red-700 disabled:opacity-50"
                     >
                       Remove
                     </button>
@@ -234,17 +223,19 @@ export default function CartPage() {
             })}
           </div>
 
-          <aside className="h-fit rounded-lg border border-gray-200 bg-white p-6">
-            <h2 className="text-lg font-bold text-gray-900">Order Summary</h2>
+          <aside className="h-fit rounded-[12px] border border-[#E5E5E5] bg-[#F7F7F7] p-6 lg:col-span-4">
+            <h2 className="text-lg font-semibold text-[#111111]">
+              Order Summary
+            </h2>
 
-            <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-4 text-base font-bold text-gray-900">
+            <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E5] pt-4 text-base font-semibold text-[#111111]">
               <span>Subtotal</span>
               <span>${Number(subtotal || 0).toFixed(2)}</span>
             </div>
 
             <Link
               href="/checkout"
-              className="mt-6 block w-full rounded-md bg-gray-900 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-gray-800"
+              className="mt-6 flex min-h-[44px] w-full items-center justify-center rounded-[10px] bg-[#111111] px-4 text-sm font-medium text-white transition-colors hover:bg-black/85"
             >
               Proceed to Checkout
             </Link>
@@ -254,4 +245,3 @@ export default function CartPage() {
     </div>
   );
 }
-

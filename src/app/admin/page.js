@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Badge, { getStatusVariant } from '@/components/ui/Badge';
+import { Alert } from '@/components/ui/Feedback';
 import { getDashboardStats } from '@/services/admin.service';
 
 export default function AdminDashboardPage() {
@@ -36,107 +38,97 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <p className="py-8 text-sm text-gray-500">Loading dashboard statistics...</p>
+      <p className="py-8 text-sm text-[#666666]">
+        Loading dashboard statistics...
+      </p>
     );
   }
 
   if (error) {
-    return (
-      <div
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-      >
-        {error}
-      </div>
-    );
+    return <Alert type="error">{error}</Alert>;
   }
 
   const stats = data?.stats || {};
   const recentOrders = data?.recentOrders || [];
   const lowStockProducts = data?.lowStockProducts || [];
 
+  const summaryCards = [
+    { label: 'Total Customers', value: stats.totalCustomers ?? 0 },
+    { label: 'Total Products', value: stats.totalProducts ?? 0 },
+    { label: 'Total Orders', value: stats.totalOrders ?? 0 },
+    {
+      label: 'Paid Revenue',
+      value: `$${Number(stats.paidRevenue || 0).toFixed(2)}`,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Store overview and inventory alerts.
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[30px]">
+          Dashboard
+        </h1>
+        <p className="mt-1 text-sm text-[#666666]">
+          Live store metrics and inventory alerts.
         </p>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <p className="text-xs font-medium uppercase text-gray-500">
-            Total Customers
-          </p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {stats.totalCustomers ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <p className="text-xs font-medium uppercase text-gray-500">
-            Total Products
-          </p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {stats.totalProducts ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <p className="text-xs font-medium uppercase text-gray-500">
-            Total Orders
-          </p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {stats.totalOrders ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <p className="text-xs font-medium uppercase text-gray-500">
-            Paid Revenue
-          </p>
-          <p className="mt-2 text-2xl font-bold text-green-700">
-            ${Number(stats.paidRevenue || 0).toFixed(2)}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {summaryCards.map((card) => (
+          <div
+            key={card.label}
+            className="rounded-[12px] border border-[#E5E5E5] bg-white p-4 sm:p-5"
+          >
+            <p className="text-xs font-medium uppercase tracking-wide text-[#666666]">
+              {card.label}
+            </p>
+            <p className="mt-2 text-2xl font-semibold text-[#111111]">
+              {card.value}
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* Recent Orders & Low-Stock Products */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-lg border border-gray-200 bg-white p-5">
+        <section className="rounded-[12px] border border-[#E5E5E5] bg-white p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-gray-900">Recent Orders</h2>
+            <h2 className="text-base font-semibold text-[#111111]">
+              Recent Orders
+            </h2>
             <Link
               href="/admin/orders"
-              className="text-xs font-medium text-gray-700 underline"
+              className="text-xs font-medium text-[#666666] underline hover:text-[#111111]"
             >
               View all
             </Link>
           </div>
 
           {recentOrders.length === 0 ? (
-            <p className="mt-4 text-sm text-gray-500">No orders yet.</p>
+            <p className="mt-4 text-sm text-[#666666]">No orders yet.</p>
           ) : (
-            <ul className="mt-4 divide-y divide-gray-200">
+            <ul className="mt-4 divide-y divide-[#E5E5E5]">
               {recentOrders.map((order) => (
                 <li
                   key={order._id}
-                  className="flex items-center justify-between py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <Link
                       href={`/admin/orders/${order._id}`}
-                      className="font-medium text-gray-900 hover:underline"
+                      className="block truncate font-medium text-[#111111] hover:underline"
                     >
                       {order.user?.name || order.user?.email || 'Customer'}
                     </Link>
-                    <p className="text-xs capitalize text-gray-500">
-                      {order.status} &middot; {order.paymentStatus}
-                    </p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      <Badge variant={getStatusVariant(order.status)}>
+                        {order.status}
+                      </Badge>
+                      <Badge variant={getStatusVariant(order.paymentStatus)}>
+                        {order.paymentStatus}
+                      </Badge>
+                    </div>
                   </div>
-                  <span className="font-semibold text-gray-900">
+                  <span className="shrink-0 font-semibold text-[#111111]">
                     ${Number(order.totalAmount || 0).toFixed(2)}
                   </span>
                 </li>
@@ -145,45 +137,41 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="rounded-lg border border-gray-200 bg-white p-5">
+        <section className="rounded-[12px] border border-[#E5E5E5] bg-white p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-gray-900">
+            <h2 className="text-base font-semibold text-[#111111]">
               Low-Stock Products (&le; {stats.lowStockThreshold ?? 5})
             </h2>
             <Link
               href="/admin/products"
-              className="text-xs font-medium text-gray-700 underline"
+              className="text-xs font-medium text-[#666666] underline hover:text-[#111111]"
             >
               Manage
             </Link>
           </div>
 
           {lowStockProducts.length === 0 ? (
-            <p className="mt-4 text-sm text-gray-500">
+            <p className="mt-4 text-sm text-[#666666]">
               All active products have healthy stock levels.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-gray-200">
+            <ul className="mt-4 divide-y divide-[#E5E5E5]">
               {lowStockProducts.map((prod) => (
                 <li
                   key={prod._id}
-                  className="flex items-center justify-between py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <div>
-                    <p className="font-medium text-gray-900">{prod.name}</p>
-                    <p className="text-xs text-gray-500">
-                      {prod.category?.name || 'Uncategorized'}
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[#111111]">
+                      {prod.name}
+                    </p>
+                    <p className="text-xs text-[#666666]">
+                      {prod.category?.name || 'General'}
                     </p>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      prod.stock === 0
-                        ? 'bg-red-50 text-red-700'
-                        : 'bg-amber-50 text-amber-800'
-                    }`}
-                  >
+                  <Badge variant={prod.stock === 0 ? 'danger' : 'warning'}>
                     {prod.stock} left
-                  </span>
+                  </Badge>
                 </li>
               ))}
             </ul>
@@ -193,4 +181,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-

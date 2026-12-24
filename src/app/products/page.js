@@ -3,10 +3,12 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
+import { Alert, EmptyState, LoadingGrid } from '@/components/ui/Feedback';
+import { CloseIcon, SearchIcon } from '@/components/ui/Icons';
 import { getProducts } from '@/services/product.service';
 import { getCategories } from '@/services/category.service';
 
-const PAGE_LIMIT = 8;
+const PAGE_LIMIT = 12;
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -16,6 +18,7 @@ function ProductsContent() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [page, setPage] = useState(1);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const [appliedFilters, setAppliedFilters] = useState({
     search: searchParams.get('search') || '',
@@ -45,7 +48,7 @@ function ProductsContent() {
           setCategories(data?.items || []);
         }
       } catch {
-        // Keep page usable even if category dropdown fails
+        // Keep page usable
       }
     };
     loadCategories();
@@ -53,6 +56,20 @@ function ProductsContent() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!mobileFilterOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileFilterOpen(false);
+    };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileFilterOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -102,13 +119,19 @@ function ProductsContent() {
     e.preventDefault();
     setFilterError('');
 
-    if (minPrice !== '' && (Number.isNaN(Number(minPrice)) || Number(minPrice) < 0)) {
-      setFilterError('Minimum price must be 0 or greater');
+    if (
+      minPrice !== '' &&
+      (Number.isNaN(Number(minPrice)) || Number(minPrice) < 0)
+    ) {
+      setFilterError('Minimum price must be 0 or greater.');
       return;
     }
 
-    if (maxPrice !== '' && (Number.isNaN(Number(maxPrice)) || Number(maxPrice) < 0)) {
-      setFilterError('Maximum price must be 0 or greater');
+    if (
+      maxPrice !== '' &&
+      (Number.isNaN(Number(maxPrice)) || Number(maxPrice) < 0)
+    ) {
+      setFilterError('Maximum price must be 0 or greater.');
       return;
     }
 
@@ -117,7 +140,7 @@ function ProductsContent() {
       maxPrice !== '' &&
       Number(minPrice) > Number(maxPrice)
     ) {
-      setFilterError('Minimum price cannot be greater than maximum price');
+      setFilterError('Minimum price cannot exceed maximum price.');
       return;
     }
 
@@ -128,6 +151,16 @@ function ProductsContent() {
       minPrice,
       maxPrice,
     });
+    setMobileFilterOpen(false);
+  };
+
+  const handleCategoryChip = (catId) => {
+    setCategory(catId);
+    setPage(1);
+    setAppliedFilters((prev) => ({
+      ...prev,
+      category: catId,
+    }));
   };
 
   const handleResetFilters = () => {
@@ -143,111 +176,149 @@ function ProductsContent() {
       minPrice: '',
       maxPrice: '',
     });
+    setMobileFilterOpen(false);
   };
 
+  const activeFilterCount = [
+    appliedFilters.search,
+    appliedFilters.category,
+    appliedFilters.minPrice,
+    appliedFilters.maxPrice,
+  ].filter(Boolean).length;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">All Products</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Search and filter available products.
-        </p>
+    <div className="space-y-5">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#111111] md:text-[34px]">
+            Products
+          </h1>
+          <p className="mt-1 text-sm text-[#666666]">
+            {pagination.total} item{pagination.total === 1 ? '' : 's'} available
+          </p>
+        </div>
+
+        {/* Mobile Filter Bottom Sheet Trigger */}
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] md:hidden"
+        >
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#111111] px-1.5 text-[11px] font-semibold text-white">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Filters Form */}
+      {/* Category Chips */}
+      {categories.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => handleCategoryChip('')}
+            className={`min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
+              category === ''
+                ? 'border-[#111111] bg-[#111111] text-white'
+                : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
+            }`}
+          >
+            All
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat._id}
+              type="button"
+              onClick={() => handleCategoryChip(cat._id)}
+              className={`min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ${
+                category === cat._id
+                  ? 'border-[#111111] bg-[#111111] text-white'
+                  : 'border-[#E5E5E5] bg-white text-[#111111] hover:bg-[#F7F7F7]'
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Desktop Inline Filters */}
       <form
         onSubmit={handleApplyFilters}
-        className="rounded-lg border border-gray-200 bg-white p-4"
+        className="hidden rounded-[12px] border border-[#E5E5E5] bg-[#F7F7F7] p-4 md:block"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
+        <div className="grid grid-cols-12 gap-3">
+          <div className="col-span-5">
             <label
-              htmlFor="search"
-              className="block text-xs font-medium text-gray-700"
+              htmlFor="search-desktop"
+              className="block text-xs font-medium text-[#666666]"
             >
               Search
             </label>
-            <input
-              id="search"
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Product name..."
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#666666]" />
+              <input
+                id="search-desktop"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by product name..."
+                className="h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white pl-9 pr-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div>
+          <div className="col-span-2">
             <label
-              htmlFor="category"
-              className="block text-xs font-medium text-gray-700"
-            >
-              Category
-            </label>
-            <select
-              id="category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
-            >
-              <option value="">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat._id} value={cat._id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="minPrice"
-              className="block text-xs font-medium text-gray-700"
+              htmlFor="minPrice-desktop"
+              className="block text-xs font-medium text-[#666666]"
             >
               Min Price ($)
             </label>
             <input
-              id="minPrice"
+              id="minPrice-desktop"
               type="number"
               min="0"
               step="0.01"
               value={minPrice}
               onChange={(e) => setMinPrice(e.target.value)}
               placeholder="0"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+              className="mt-1 h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
 
-          <div>
+          <div className="col-span-2">
             <label
-              htmlFor="maxPrice"
-              className="block text-xs font-medium text-gray-700"
+              htmlFor="maxPrice-desktop"
+              className="block text-xs font-medium text-[#666666]"
             >
               Max Price ($)
             </label>
             <input
-              id="maxPrice"
+              id="maxPrice-desktop"
               type="number"
               min="0"
               step="0.01"
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
               placeholder="Any"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+              className="mt-1 h-10 w-full rounded-[10px] border border-[#E5E5E5] bg-white px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-end gap-2">
+          <div className="col-span-3 flex items-end gap-2">
             <button
               type="submit"
-              className="flex-1 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+              className="h-10 flex-1 rounded-[10px] bg-[#111111] px-4 text-sm font-medium text-white transition-colors hover:bg-black/85"
             >
               Apply
             </button>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="h-10 rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] transition-colors hover:bg-[#F0F0F0]"
             >
               Reset
             </button>
@@ -255,7 +326,7 @@ function ProductsContent() {
         </div>
 
         {filterError && (
-          <p role="alert" className="mt-3 text-sm text-red-600">
+          <p role="alert" className="mt-2.5 text-sm text-red-700">
             {filterError}
           </p>
         )}
@@ -263,62 +334,173 @@ function ProductsContent() {
 
       {/* Product Grid */}
       {loading ? (
-        <p className="py-8 text-center text-sm text-gray-500">
-          Loading products...
-        </p>
+        <LoadingGrid count={8} />
       ) : error ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          {error}
-        </div>
+        <Alert type="error">{error}</Alert>
       ) : products.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-10 text-center">
-          <p className="text-base font-medium text-gray-900">
-            No products found
-          </p>
-          <p className="mt-1 text-sm text-gray-500">
-            Try adjusting your search or filter criteria.
-          </p>
-        </div>
+        <EmptyState
+          title="No products found"
+          description="Try adjusting your search or price filters."
+          action={
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="min-h-[44px] rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
+            >
+              Clear Filters
+            </button>
+          }
+        />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product._id} product={product} />
             ))}
           </div>
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-gray-200 pt-4">
-            <p className="text-sm text-gray-600">
-              Showing page <strong>{pagination.page}</strong> of{' '}
-              <strong>{pagination.totalPages}</strong> ({pagination.total} total)
-            </p>
+          {pagination.totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E5E5] pt-4">
+              <p className="text-sm text-[#666666]">
+                Page <strong className="text-[#111111]">{pagination.page}</strong>{' '}
+                of{' '}
+                <strong className="text-[#111111]">
+                  {pagination.totalPages}
+                </strong>
+              </p>
 
-            <div className="flex gap-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                  }
+                  className="min-h-[44px] rounded-[10px] border border-[#E5E5E5] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F7F7] disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Mobile Filter Bottom Sheet */}
+      {mobileFilterOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter products"
+          className="fixed inset-0 z-50 flex items-end bg-black/50 md:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileFilterOpen(false);
+          }}
+        >
+          <div className="w-full rounded-t-[16px] border-t border-[#E5E5E5] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+              <h2 className="text-base font-semibold text-[#111111]">
+                Filter Products
+              </h2>
               <button
                 type="button"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                onClick={() => setMobileFilterOpen(false)}
+                aria-label="Close filters"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[#666666]"
               >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() =>
-                  setPage((p) => Math.min(pagination.totalPages, p + 1))
-                }
-                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                Next
+                <CloseIcon />
               </button>
             </div>
+
+            <form onSubmit={handleApplyFilters} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="search-mobile"
+                  className="block text-xs font-medium text-[#111111]"
+                >
+                  Search
+                </label>
+                <input
+                  id="search-mobile"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Product name..."
+                  className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="minPrice-mobile"
+                    className="block text-xs font-medium text-[#111111]"
+                  >
+                    Min Price ($)
+                  </label>
+                  <input
+                    id="minPrice-mobile"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={minPrice}
+                    onChange={(e) => setMinPrice(e.target.value)}
+                    placeholder="0"
+                    className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="maxPrice-mobile"
+                    className="block text-xs font-medium text-[#111111]"
+                  >
+                    Max Price ($)
+                  </label>
+                  <input
+                    id="maxPrice-mobile"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    placeholder="Any"
+                    className="mt-1.5 h-11 w-full rounded-[10px] border border-[#E5E5E5] px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              {filterError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {filterError}
+                </p>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="min-h-[44px] flex-1 rounded-[10px] border border-[#E5E5E5] bg-white text-sm font-medium text-[#111111]"
+                >
+                  Reset
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[44px] flex-1 rounded-[10px] bg-[#111111] text-sm font-medium text-white"
+                >
+                  Apply Filters
+                </button>
+              </div>
+            </form>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -326,13 +508,7 @@ function ProductsContent() {
 
 export default function ProductsPage() {
   return (
-    <Suspense
-      fallback={
-        <p className="py-8 text-center text-sm text-gray-500">
-          Loading products...
-        </p>
-      }
-    >
+    <Suspense fallback={<LoadingGrid count={8} />}>
       <ProductsContent />
     </Suspense>
   );

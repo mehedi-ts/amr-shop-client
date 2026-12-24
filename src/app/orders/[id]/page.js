@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import Badge, { getStatusVariant } from '@/components/ui/Badge';
+import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 import { cancelMyOrder, getMyOrderById } from '@/services/order.service';
 
@@ -49,6 +51,7 @@ function OrderDetailsContent() {
 
   const handleCancelOrder = async () => {
     if (!order || cancelling) return;
+    if (!window.confirm('Cancel this unpaid pending order?')) return;
     setCancelError('');
     setCancelSuccess('');
     setCancelling(true);
@@ -65,7 +68,7 @@ function OrderDetailsContent() {
 
   if (authLoading || (isAuthenticated && loading)) {
     return (
-      <p className="py-12 text-center text-sm text-gray-500">
+      <p className="py-12 text-center text-sm text-[#666666]">
         Loading order details...
       </p>
     );
@@ -73,34 +76,34 @@ function OrderDetailsContent() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">Order Details</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Please log in to view your order details.
-        </p>
-        <Link
-          href={`/login?redirect=${encodeURIComponent(`/orders/${id || ''}`)}`}
-          className="mt-5 inline-block rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Login
-        </Link>
-      </div>
+      <EmptyState
+        title="Sign in to view order"
+        description="Please log in to view your order details."
+        action={
+          <Link
+            href={`/login?redirect=${encodeURIComponent(`/orders/${id || ''}`)}`}
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white"
+          >
+            Login
+          </Link>
+        }
+      />
     );
   }
 
   if (error || !order) {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-bold text-gray-900">
-          {error || 'Order not found'}
-        </h1>
-        <Link
-          href="/orders"
-          className="mt-5 inline-block rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Back to My Orders
-        </Link>
-      </div>
+      <EmptyState
+        title={error || 'Order not found'}
+        action={
+          <Link
+            href="/orders"
+            className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
+          >
+            Back to My Orders
+          </Link>
+        }
+      />
     );
   }
 
@@ -111,18 +114,18 @@ function OrderDetailsContent() {
     <div className="space-y-6">
       <Link
         href="/orders"
-        className="inline-block text-sm font-medium text-gray-600 hover:text-gray-900"
+        className="inline-flex min-h-[44px] items-center text-sm font-medium text-[#666666] hover:text-[#111111]"
       >
         &larr; Back to My Orders
       </Link>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 pb-4">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
+      <div className="space-y-6 rounded-[12px] border border-[#E5E5E5] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E5E5] pb-4">
+          <div className="min-w-0">
+            <h1 className="truncate font-mono text-base font-semibold text-[#111111] sm:text-xl">
               Order #{order._id}
             </h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-xs text-[#666666] sm:text-sm">
               Placed on{' '}
               {new Date(order.createdAt).toLocaleString('en-US', {
                 year: 'numeric',
@@ -135,102 +138,77 @@ function OrderDetailsContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium capitalize text-gray-700">
+            <Badge variant={getStatusVariant(order.status)}>
               Order: {order.status}
-            </span>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
-                order.paymentStatus === 'paid'
-                  ? 'bg-green-50 text-green-700'
-                  : order.paymentStatus === 'failed'
-                  ? 'bg-red-50 text-red-700'
-                  : 'bg-amber-50 text-amber-800'
-              }`}
-            >
+            </Badge>
+            <Badge variant={getStatusVariant(order.paymentStatus)}>
               Payment: {order.paymentStatus}
-            </span>
+            </Badge>
           </div>
         </div>
 
-        {cancelError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-          >
-            {cancelError}
-          </div>
-        )}
+        <Alert type="error">{cancelError}</Alert>
+        <Alert type="success">{cancelSuccess}</Alert>
 
-        {cancelSuccess && (
-          <div
-            role="status"
-            className="mt-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700"
-          >
-            {cancelSuccess}
-          </div>
-        )}
-
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
               Items
             </h2>
-            <ul className="mt-3 divide-y divide-gray-200">
+            <ul className="mt-3 divide-y divide-[#E5E5E5]">
               {(order.items || []).map((item, idx) => (
                 <li
                   key={`${item.product}-${idx}`}
-                  className="flex items-center justify-between py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
                   <div>
-                    <p className="font-medium text-gray-900">{item.name}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="font-medium text-[#111111]">{item.name}</p>
+                    <p className="text-xs text-[#666666]">
                       ${Number(item.price || 0).toFixed(2)} &times;{' '}
                       {item.quantity}
                     </p>
                   </div>
-                  <p className="font-semibold text-gray-900">
+                  <p className="font-semibold text-[#111111]">
                     ${(Number(item.price || 0) * item.quantity).toFixed(2)}
                   </p>
                 </li>
               ))}
             </ul>
 
-            <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-3 text-base font-bold text-gray-900">
+            <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E5] pt-3 text-base font-semibold text-[#111111]">
               <span>Total</span>
               <span>${Number(order.totalAmount || 0).toFixed(2)}</span>
             </div>
           </div>
 
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Shipping Address
-            </h2>
-            {order.shippingAddress && (
-              <div className="mt-3 space-y-1 rounded-md bg-gray-50 p-4 text-sm text-gray-700">
-                <p className="font-medium text-gray-900">
-                  {order.shippingAddress.fullName}
-                </p>
-                <p>{order.shippingAddress.phone}</p>
-                <p>{order.shippingAddress.addressLine}</p>
-                <p>
-                  {order.shippingAddress.city},{' '}
-                  {order.shippingAddress.postalCode}
-                </p>
-                <p>{order.shippingAddress.country}</p>
-              </div>
-            )}
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
+                Shipping Address
+              </h2>
+              {order.shippingAddress && (
+                <div className="mt-3 space-y-1 rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] p-4 text-sm text-[#111111]">
+                  <p className="font-medium">{order.shippingAddress.fullName}</p>
+                  <p className="text-[#666666]">{order.shippingAddress.phone}</p>
+                  <p>{order.shippingAddress.addressLine}</p>
+                  <p>
+                    {order.shippingAddress.city},{' '}
+                    {order.shippingAddress.postalCode}
+                  </p>
+                  <p>{order.shippingAddress.country}</p>
+                </div>
+              )}
+            </div>
 
             {canCancel && (
-              <div className="mt-6">
-                <button
-                  type="button"
-                  onClick={handleCancelOrder}
-                  disabled={cancelling}
-                  className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                >
-                  {cancelling ? 'Cancelling...' : 'Cancel Unpaid Order'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleCancelOrder}
+                disabled={cancelling}
+                className="min-h-[44px] rounded-[10px] border border-red-200 bg-white px-5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                {cancelling ? 'Cancelling...' : 'Cancel Unpaid Order'}
+              </button>
             )}
           </div>
         </div>
@@ -243,7 +221,7 @@ export default function OrderDetailsPage() {
   return (
     <Suspense
       fallback={
-        <p className="py-12 text-center text-sm text-gray-500">
+        <p className="py-12 text-center text-sm text-[#666666]">
           Loading order details...
         </p>
       }
@@ -252,4 +230,3 @@ export default function OrderDetailsPage() {
     </Suspense>
   );
 }
-

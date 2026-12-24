@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import Badge, { getStatusVariant } from '@/components/ui/Badge';
+import { Alert } from '@/components/ui/Feedback';
 import { getAdminOrderById, updateAdminOrderStatus } from '@/services/admin.service';
 
 function getAllowedNextStatuses(order) {
@@ -66,83 +68,83 @@ function AdminOrderDetailsContent() {
   };
 
   if (loading) {
-    return <p className="text-sm text-gray-500">Loading order...</p>;
+    return <p className="text-sm text-[#666666]">Loading order...</p>;
   }
 
   if (error && !order) {
-    return (
-      <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        {error}
-      </div>
-    );
+    return <Alert type="error">{error}</Alert>;
   }
 
   const nextStatuses = getAllowedNextStatuses(order);
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/orders" className="text-sm font-medium text-gray-600 hover:text-gray-900">
+      <Link
+        href="/admin/orders"
+        className="inline-flex min-h-[44px] items-center text-sm font-medium text-[#666666] hover:text-[#111111]"
+      >
         &larr; Back to Orders
       </Link>
 
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {statusMessage && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {statusMessage}
-        </div>
-      )}
+      <Alert type="error">{error}</Alert>
+      <Alert type="success">{statusMessage}</Alert>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 pb-4">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Order #{order._id}</h1>
-            <p className="mt-1 text-sm text-gray-600">
-              Customer: {order.user?.name} ({order.user?.email})
+      <div className="space-y-6 rounded-[12px] border border-[#E5E5E5] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E5E5] pb-4">
+          <div className="min-w-0">
+            <h1 className="truncate font-mono text-base font-semibold text-[#111111] sm:text-xl">
+              Order #{order._id}
+            </h1>
+            <p className="mt-1 text-sm text-[#666666]">
+              {order.user?.name} ({order.user?.email})
             </p>
           </div>
-          <div className="flex gap-2 text-xs font-medium capitalize">
-            <span className="rounded-full bg-gray-100 px-3 py-1">Order: {order.status}</span>
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-700">
+          <div className="flex flex-wrap gap-2">
+            <Badge variant={getStatusVariant(order.status)}>
+              Order: {order.status}
+            </Badge>
+            <Badge variant={getStatusVariant(order.paymentStatus)}>
               Payment: {order.paymentStatus}
-            </span>
+            </Badge>
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
-            <h2 className="text-sm font-semibold uppercase text-gray-500">Items</h2>
-            <ul className="mt-3 divide-y divide-gray-200 text-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
+              Items
+            </h2>
+            <ul className="mt-3 divide-y divide-[#E5E5E5] text-sm">
               {(order.items || []).map((item, idx) => (
-                <li key={idx} className="flex justify-between py-2">
-                  <span>
+                <li key={idx} className="flex justify-between py-2.5">
+                  <span className="text-[#111111]">
                     {item.name} &times; {item.quantity}
                   </span>
-                  <span className="font-medium">
+                  <span className="font-medium text-[#111111]">
                     ${(Number(item.price || 0) * item.quantity).toFixed(2)}
                   </span>
                 </li>
               ))}
             </ul>
-            <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-bold">
+            <div className="mt-3 flex justify-between border-t border-[#E5E5E5] pt-3 font-semibold text-[#111111]">
               <span>Total</span>
               <span>${Number(order.totalAmount || 0).toFixed(2)}</span>
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <h2 className="text-sm font-semibold uppercase text-gray-500">Shipping Address</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
+                Shipping Address
+              </h2>
               {order.shippingAddress && (
-                <div className="mt-2 rounded-md bg-gray-50 p-3 text-sm text-gray-700">
-                  <p className="font-medium text-gray-900">{order.shippingAddress.fullName}</p>
-                  <p>{order.shippingAddress.phone}</p>
+                <div className="mt-2 space-y-1 rounded-[10px] border border-[#E5E5E5] bg-[#F7F7F7] p-4 text-sm text-[#111111]">
+                  <p className="font-medium">{order.shippingAddress.fullName}</p>
+                  <p className="text-[#666666]">{order.shippingAddress.phone}</p>
                   <p>{order.shippingAddress.addressLine}</p>
                   <p>
-                    {order.shippingAddress.city}, {order.shippingAddress.postalCode}
+                    {order.shippingAddress.city},{' '}
+                    {order.shippingAddress.postalCode}
                   </p>
                   <p>{order.shippingAddress.country}</p>
                 </div>
@@ -150,9 +152,11 @@ function AdminOrderDetailsContent() {
             </div>
 
             <div>
-              <h2 className="text-sm font-semibold uppercase text-gray-500">Update Status</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#666666]">
+                Update Status
+              </h2>
               {nextStatuses.length === 0 ? (
-                <p className="mt-2 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-[#666666]">
                   No further status transitions available.
                 </p>
               ) : (
@@ -163,7 +167,7 @@ function AdminOrderDetailsContent() {
                       type="button"
                       disabled={updating}
                       onClick={() => handleStatusUpdate(st)}
-                      className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium capitalize text-white hover:bg-gray-800 disabled:opacity-50"
+                      className="min-h-[44px] rounded-[10px] bg-[#111111] px-4 text-xs font-medium capitalize text-white hover:bg-black/85 disabled:opacity-50"
                     >
                       Mark as {st}
                     </button>
@@ -180,9 +184,8 @@ function AdminOrderDetailsContent() {
 
 export default function AdminOrderDetailsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-gray-500">Loading order...</p>}>
+    <Suspense fallback={<p className="text-sm text-[#666666]">Loading order...</p>}>
       <AdminOrderDetailsContent />
     </Suspense>
   );
 }
-
