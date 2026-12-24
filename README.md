@@ -1,52 +1,113 @@
-# Amr Shop — Frontend (`amr-shop-client`)
+# Amr Shop
 
-Next.js App Router storefront and admin dashboard for **Amr Shop**.
+**A modern online shopping experience for customers and store owners.**
 
-## Tech Stack
+Amr Shop is an e-commerce storefront designed to make online shopping simple, organized, and convenient. Customers can explore products, discover categories, manage their cart, complete checkout, and track their orders from one place.
 
-- **Framework**: Next.js `16.5.3` (App Router, JavaScript, React `19.3.1`)
-- **Styling**: Tailwind CSS `4.3.3` (monochrome black/white/neutral-gray design system)
-- **State & Networking**: React Context API (`AuthContext`, `CartContext`, `ToastContext`) + native `fetch` (`credentials: 'include'`)
-- **Authentication**: `HttpOnly` cookie sessions + Google Identity Services (`Continue with Google`)
+---
 
-## Folder Structure
+## Live Demo
 
-```text
-src/
-├── app/            # Storefront (/, /products, /cart, /checkout, /profile, /orders, /login, /register)
-│                   # Admin (/admin, /admin/products, /admin/categories, /admin/orders, /admin/payments, /admin/users)
-├── components/     # Navbar, MobileBottomNav, Footer, ProductCard, GoogleAuthButton, ui/*
-├── context/        # AuthContext, CartContext, ToastContext
-├── hooks/          # useAuth, useCart
-├── lib/            # api.js (fetch helper + same-origin /api/v1 proxy handling)
-└── services/       # API service modules per domain
-```
-
-## Local Setup
-
-```bash
-npm install
-cp .env.example .env.local
-```
-
-Configure `amr-shop-client/.env.local`:
-
-| Variable | Purpose |
+| Resource | Link |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Backend API base URL (e.g. `http://localhost:5000/api/v1`) |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth 2.0 Web Client ID (or `GOOGLE_CLIENT_ID` mapped via `next.config.mjs`) |
+| Live Store | [Visit Amr Shop](FRONTEND_LIVE_URL) |
+| Backend Service | [View Backend](BACKEND_LIVE_URL) |
 
-> Note: Never place `GOOGLE_CLIENT_SECRET` or backend API secrets in frontend environment files.
+## Storefront Preview
 
-## Cross-Origin Cookie Proxy
+![Amr Shop Homepage](./screenshots/homepage.png)
 
-`next.config.mjs` defines `/api/v1/:path*` rewrites to the backend origin, and `src/lib/api.js` automatically uses same-origin `/api/v1` in non-localhost browser environments so `HttpOnly` authentication cookies remain first-party when deployed on Vercel + Render.
+---
 
-## Scripts
+## Key Features
 
-```bash
-npm run dev     # Start Next.js development server on http://localhost:3000
-npm run lint    # Run ESLint
-npm run build   # Build production bundle
-npm start       # Serve production build
-```
+### Storefront & Product Discovery
+
+- Modern, responsive shopping homepage
+- Product browsing with dedicated product pages
+- Category-based product discovery
+- Product search and price filtering
+- Paginated product listings
+- Product details and availability information
+
+### Shopping Cart
+
+- Add products to the shopping cart
+- Manage product quantities
+- Review selected items before checkout
+- Cart item count in the navigation
+- Stock-aware quantity validation
+- Account-based cart persistence
+
+### Checkout & Payment
+
+- Dedicated checkout experience
+- Shipping information collection
+- Order review before payment
+- Stripe checkout integration
+- Payment success and cancellation pages
+
+### Customer Account & Orders
+
+- Customer registration and login
+- Account-based shopping experience
+- View previous orders
+- Open individual order details
+- Request cancellation of eligible orders
+
+---
+
+## Demo Access
+
+Use the following demo account to explore the customer shopping experience.
+
+| Field | Details |
+| --- | --- |
+| Customer Email | [CUSTOMER_DEMO_EMAIL] |
+| Customer Password | [CUSTOMER_DEMO_PASSWORD] |
+
+---
+
+## How to Explore the Store
+
+1. Open the live storefront.
+2. Browse products or select a category.
+3. Open a product to view its details.
+4. Sign in with the customer demo account.
+5. Add products to the cart and adjust quantities.
+6. Continue to checkout and review shipping details.
+7. View order history from the customer account.
+
+---
+
+## Screenshots
+
+### Homepage
+
+![Homepage](./screenshots/homepage.png)
+
+### Product Collection
+
+![Product Collection](./screenshots/products.png)
+
+### Product Details
+
+![Product Details](./screenshots/product-details.png)
+
+### Shopping Cart
+
+![Shopping Cart](./screenshots/cart.png)
+
+### Customer Account
+
+![Customer Account](./screenshots/customer-profile.png)
+
+---
+
+## Project Purpose
+
+Amr Shop brings the customer shopping journey into a single, organized online storefront, from product discovery to checkout and order management.
+
+---
+
+**Amr Shop** — Online shopping made simple.
