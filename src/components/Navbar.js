@@ -188,19 +188,12 @@ export default function Navbar() {
               )}
             </button>
           )}
-          {!loading && isAuthenticated && user?.role === 'admin' && (
+          {!loading && isAuthenticated && user?.role === 'admin' && isAdminRoute && (
             <Link
-              href={isAdminRoute ? '/' : '/admin'}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[#E5E5E5] px-3 text-xs font-medium text-[#111111]"
+              href="/"
+              className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#E5E5E5] px-3 text-xs font-medium text-[#111111]"
             >
-              {isAdminRoute ? (
-                'Storefront'
-              ) : (
-                <>
-                  <DashboardIcon className="h-3.5 w-3.5" />
-                  <span>Dashboard</span>
-                </>
-              )}
+              Storefront
             </Link>
           )}
         </div>

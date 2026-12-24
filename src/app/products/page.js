@@ -4,8 +4,8 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/ProductCard';
 import CategoryVisual from '@/components/ui/CategoryVisual';
-import { Alert, EmptyState, LoadingGrid } from '@/components/ui/Feedback';
-import { CloseIcon, SearchIcon } from '@/components/ui/Icons';
+import { Alert, LoadingGrid } from '@/components/ui/Feedback';
+import { CloseIcon, SearchIcon, ShoppingBagIcon } from '@/components/ui/Icons';
 import { useToast } from '@/context/ToastContext';
 import { getProducts } from '@/services/product.service';
 import { getCategories } from '@/services/category.service';
@@ -496,19 +496,24 @@ function ProductsContent() {
       ) : error ? (
         <Alert type="error">{error}</Alert>
       ) : products.length === 0 ? (
-        <EmptyState
-          title="No products found"
-          description="Try adjusting your search or price filters."
-          action={
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="min-h-[44px] rounded-[10px] bg-[#111111] px-5 text-sm font-medium text-white"
-            >
-              Clear Filters
-            </button>
-          }
-        />
+        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-[14px] border border-[#E5E5E5] bg-white px-6 py-12 text-center sm:px-10 sm:py-16">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#F7F7F7] text-[#111111]">
+            <ShoppingBagIcon className="h-7 w-7" />
+          </div>
+          <h2 className="mt-5 text-lg font-semibold tracking-tight text-[#111111] sm:text-xl">
+            No products found
+          </h2>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#666666]">
+            Try another search or clear your filters to explore more products.
+          </p>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#111111] px-6 text-sm font-medium text-white transition-colors hover:bg-black/85"
+          >
+            Clear filters
+          </button>
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">

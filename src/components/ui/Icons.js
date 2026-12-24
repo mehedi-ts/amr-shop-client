@@ -542,3 +542,22 @@ export function CameraIcon({ className = 'h-4 w-4' }) {
   );
 }
 
+export function ShoppingBagPlusIcon({ className = 'h-4 w-4' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+      <path d="M3 6h18" />
+      <path d="M12 11v6M9 14h6" />
+    </svg>
+  );
+}
+
