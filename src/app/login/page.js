@@ -3,10 +3,11 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 import { Alert } from '@/components/ui/Feedback';
 import { useAuth } from '@/hooks/useAuth';
 
-function getSafeRedirectPath(rawPath) {
+function getSafeRedirectPath(rawPath, fallback = '/profile') {
   if (
     typeof rawPath === 'string' &&
     rawPath.startsWith('/') &&
@@ -14,7 +15,7 @@ function getSafeRedirectPath(rawPath) {
   ) {
     return rawPath;
   }
-  return '/';
+  return fallback;
 }
 
 function LoginForm() {
@@ -71,7 +72,23 @@ function LoginForm() {
         {error}
       </Alert>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <div className="mt-6">
+        <GoogleAuthButton
+          disabled={submitting}
+          onError={(msg) => setError(msg)}
+          onSuccess={() => router.push(redirectPath)}
+        />
+      </div>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-[#E5E5E5]" />
+        <span className="text-xs font-medium uppercase tracking-wider text-[#666666]">
+          or
+        </span>
+        <div className="h-px flex-1 bg-[#E5E5E5]" />
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
             htmlFor="email"

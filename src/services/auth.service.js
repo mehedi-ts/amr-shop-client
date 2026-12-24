@@ -14,6 +14,13 @@ export function loginUser({ email, password }) {
   });
 }
 
+export function googleLoginUser(credential) {
+  return apiRequest('/auth/google', {
+    method: 'POST',
+    body: { credential },
+  });
+}
+
 export function logoutUser() {
   return apiRequest('/auth/logout', {
     method: 'POST',

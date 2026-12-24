@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
 import {
   fetchCurrentUser,
+  googleLoginUser,
   loginUser,
   logoutUser,
   registerUser,
@@ -65,6 +66,13 @@ export function AuthProvider({ children }) {
     return loggedInUser;
   };
 
+  const googleLogin = async (credential) => {
+    const response = await googleLoginUser(credential);
+    const loggedInUser = response?.data?.user || null;
+    setUser(loggedInUser);
+    return loggedInUser;
+  };
+
   const logout = async () => {
     try {
       await logoutUser();
@@ -79,6 +87,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     register,
     login,
+    googleLogin,
     logout,
     getCurrentUser,
     setUser,

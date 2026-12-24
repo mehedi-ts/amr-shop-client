@@ -10,9 +10,18 @@ const backendOrigin = rawBackendUrl
   .replace(/\/api\/v1\/?$/i, '')
   .replace(/\/+$/, '');
 
+const googleClientId = (
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+  process.env.GOOGLE_CLIENT_ID ||
+  ''
+).trim();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   /* config options here */
+  env: {
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID: googleClientId,
+  },
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
