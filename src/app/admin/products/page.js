@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   createAdminProduct,
   deleteAdminProduct,
   getAdminCategories,
   getAdminProducts,
   updateAdminProduct,
+  uploadProductImage,
 } from '@/services/admin.service';
 
 const EMPTY_FORM = {
@@ -18,9 +20,16 @@ const EMPTY_FORM = {
   category: '',
 };
 
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
+  const [catReloadKey, setCatReloadKey] = useState(0);
+
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -31,22 +40,62 @@ export default function AdminProductsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [showUrlInput, setShowUrlInput] = useState(false);
+
+  const refreshCategories = () => setCatReloadKey((k) => k + 1);
 
   useEffect(() => {
     let isMounted = true;
-    const loadData = async () => {
+    const fetchCategories = async () => {
       try {
-        const [prodRes, catRes] = await Promise.all([
-          getAdminProducts({ page, limit: 10, search: appliedSearch }),
-          getAdminCategories({ page: 1, limit: 50 }),
-        ]);
+        const catRes = await getAdminCategories({ page: 1, limit: 50 });
+        const activeOnly = (catRes?.items || []).filter((c) => c.isActive);
+        if (isMounted) {
+          setCategories(activeOnly);
+          setCategoriesError('');
+        }
+      } catch (err) {
+        if (isMounted) {
+          setCategoriesError(err.message || 'Failed to load categories');
+        }
+      } finally {
+        if (isMounted) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+
+    fetchCategories();
+    const handleFocus = () => setCatReloadKey((k) => k + 1);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [catReloadKey]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadProducts = async () => {
+      try {
+        const prodRes = await getAdminProducts({
+          page,
+          limit: 10,
+          search: appliedSearch,
+        });
         if (isMounted) {
           setProducts(prodRes?.items || []);
-          setPagination(prodRes?.pagination || { page: 1, totalPages: 1, total: 0 });
-          setCategories((catRes?.items || []).filter((c) => c.isActive));
+          setPagination(
+            prodRes?.pagination || { page: 1, totalPages: 1, total: 0 }
+          );
           setError('');
         }
       } catch (err) {
@@ -55,13 +104,25 @@ export default function AdminProductsPage() {
         if (isMounted) setLoading(false);
       }
     };
-    loadData();
+    loadProducts();
     return () => {
       isMounted = false;
     };
   }, [page, appliedSearch, reloadKey]);
 
-  const handleEdit = (prod) => {
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setUploadError('');
+    setShowUrlInput(false);
+    setError('');
+    setSuccess('');
+    refreshCategories();
+    setModalOpen(true);
+  };
+
+  const openEditModal = (prod) => {
     setEditingId(prod._id);
     setForm({
       name: prod.name || '',
@@ -69,15 +130,90 @@ export default function AdminProductsPage() {
       price: String(prod.price ?? ''),
       stock: String(prod.stock ?? ''),
       image: prod.image || '',
-      category: typeof prod.category === 'object' ? prod.category?._id || '' : prod.category || '',
+      category:
+        typeof prod.category === 'object'
+          ? prod.category?._id || ''
+          : prod.category || '',
     });
+    setFieldErrors({});
+    setUploadError('');
+    setShowUrlInput(false);
     setError('');
     setSuccess('');
+    refreshCategories();
+    setModalOpen(true);
   };
 
-  const resetForm = () => {
+  const closeModal = () => {
+    if (submitting || uploadingImage) return;
+    setModalOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setUploadError('');
+  };
+
+  const handleImageFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError('');
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setUploadError('Only JPG, PNG, and WebP images are allowed.');
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError('Image size must be 2 MB or less.');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const data = await uploadProductImage(file);
+      if (!data?.imageUrl) {
+        throw new Error('Upload succeeded but no image URL was returned');
+      }
+      setForm((prev) => ({ ...prev, image: data.imageUrl }));
+      setFieldErrors((prev) => ({ ...prev, image: '' }));
+    } catch (err) {
+      setUploadError(err.message || 'Image upload failed');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const validateForm = () => {
+    const errs = {};
+    if (!form.name.trim()) errs.name = 'Product name is required.';
+    if (!form.category) errs.category = 'Please select an active category.';
+
+    const priceNum = Number(form.price);
+    if (form.price === '' || Number.isNaN(priceNum) || priceNum < 0) {
+      errs.price = 'Price must be a non-negative number.';
+    }
+
+    const stockNum = Number(form.stock);
+    if (
+      form.stock === '' ||
+      !Number.isInteger(stockNum) ||
+      stockNum < 0
+    ) {
+      errs.stock = 'Stock must be a non-negative whole number.';
+    }
+
+    if (!form.image.trim()) {
+      errs.image = 'Please upload a product image or provide an image URL.';
+    }
+
+    if (!form.description.trim()) {
+      errs.description = 'Product description is required.';
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
   const handleSubmit = async (e) => {
@@ -85,29 +221,15 @@ export default function AdminProductsPage() {
     setError('');
     setSuccess('');
 
-    const priceNum = Number(form.price);
-    const stockNum = Number(form.stock);
-
-    if (!form.name.trim() || !form.description.trim() || !form.image.trim() || !form.category) {
-      setError('Name, description, image URL, and category are required.');
-      return;
-    }
-    if (Number.isNaN(priceNum) || priceNum < 0) {
-      setError('Price must be a non-negative number.');
-      return;
-    }
-    if (!Number.isInteger(stockNum) || stockNum < 0) {
-      setError('Stock must be a non-negative whole number.');
-      return;
-    }
+    if (!validateForm()) return;
 
     setSubmitting(true);
     try {
       const payload = {
         name: form.name.trim(),
         description: form.description.trim(),
-        price: priceNum,
-        stock: stockNum,
+        price: Number(form.price),
+        stock: Number(form.stock),
         image: form.image.trim(),
         category: form.category,
       };
@@ -119,7 +241,9 @@ export default function AdminProductsPage() {
         await createAdminProduct(payload);
         setSuccess('Product created successfully.');
       }
-      resetForm();
+      setModalOpen(false);
+      setEditingId(null);
+      setForm(EMPTY_FORM);
       setReloadKey((k) => k + 1);
     } catch (err) {
       setError(err.message || 'Failed to save product');
@@ -150,124 +274,40 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Manage Products</h1>
-
-      {error && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {success}
-        </div>
-      )}
-
-      {/* Create / Edit Form */}
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-gray-900">
-            {editingId ? 'Edit Product' : 'Create Product'}
-          </h2>
-          {editingId && (
-            <button type="button" onClick={resetForm} className="text-xs font-medium text-gray-600 underline">
-              Cancel Edit
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium text-gray-700">Product Name</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700">Category</label>
-            <select
-              value={form.category}
-              onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="">Select category</option>
-              {categories.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700">Price ($)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.price}
-              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700">Stock</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={form.stock}
-              onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-gray-700">Image URL</label>
-            <input
-              type="url"
-              value={form.image}
-              onChange={(e) => setForm((f) => ({ ...f, image: e.target.value }))}
-              placeholder="https://example.com/product.jpg"
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-          {form.image.trim() && (
-            <div className="flex items-end">
-              <img
-                src={form.image}
-                alt="Preview"
-                className="h-14 w-14 rounded-md border border-gray-200 object-cover"
-              />
-            </div>
-          )}
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-700">Description</label>
-          <textarea
-            rows={2}
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-          />
+          <h1 className="text-2xl font-bold text-gray-900">Manage Products</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Create, edit, and manage store inventory ({pagination.total} total).
+          </p>
         </div>
 
         <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          type="button"
+          onClick={openCreateModal}
+          className="rounded-md bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800"
         >
-          {submitting ? 'Saving...' : editingId ? 'Update Product' : 'Create Product'}
+          + Create Product
         </button>
-      </form>
+      </div>
+
+      {!modalOpen && error && (
+        <div
+          role="alert"
+          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div
+          role="status"
+          className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+        >
+          {success}
+        </div>
+      )}
 
       {/* Search Bar */}
       <form
@@ -276,27 +316,63 @@ export default function AdminProductsPage() {
           setPage(1);
           setAppliedSearch(search.trim());
         }}
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row"
       >
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search products..."
-          className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+          placeholder="Search products by name..."
+          className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
         />
-        <button type="submit" className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white">
-          Search
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+          >
+            Search
+          </button>
+          {appliedSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setAppliedSearch('');
+                setPage(1);
+              }}
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </form>
 
       {/* Products Table */}
       {loading ? (
-        <p className="text-sm text-gray-500">Loading products...</p>
-      ) : products.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          No products found.
+        <p className="py-8 text-center text-sm text-gray-500">
+          Loading products...
         </p>
+      ) : products.length === 0 ? (
+        <div className="rounded-lg border border-gray-200 bg-white p-10 text-center">
+          <p className="text-base font-medium text-gray-900">
+            No products found
+          </p>
+          <p className="mt-1 text-sm text-gray-500">
+            {appliedSearch
+              ? 'Try clearing your search filter.'
+              : 'Get started by creating your first product.'}
+          </p>
+          {!appliedSearch && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            >
+              Create Product
+            </button>
+          )}
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
           <table className="w-full text-left text-sm">
@@ -312,12 +388,25 @@ export default function AdminProductsPage() {
             </thead>
             <tbody className="divide-y divide-gray-200">
               {products.map((prod) => (
-                <tr key={prod._id}>
-                  <td className="px-4 py-3 font-medium text-gray-900">{prod.name}</td>
+                <tr key={prod._id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={prod.image}
+                        alt={prod.name}
+                        className="h-11 w-11 shrink-0 rounded-md border border-gray-200 bg-gray-100 object-cover"
+                      />
+                      <span className="font-medium text-gray-900">
+                        {prod.name}
+                      </span>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-gray-600">
                     {prod.category?.name || '—'}
                   </td>
-                  <td className="px-4 py-3">${Number(prod.price || 0).toFixed(2)}</td>
+                  <td className="px-4 py-3 font-medium">
+                    ${Number(prod.price || 0).toFixed(2)}
+                  </td>
                   <td className="px-4 py-3">{prod.stock}</td>
                   <td className="px-4 py-3">
                     <span
@@ -330,10 +419,10 @@ export default function AdminProductsPage() {
                       {prod.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right space-x-3">
+                  <td className="space-x-3 px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => handleEdit(prod)}
+                      onClick={() => openEditModal(prod)}
                       className="text-xs font-medium text-blue-600 hover:underline"
                     >
                       Edit
@@ -378,7 +467,286 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      {/* Create / Edit Modal */}
+      {modalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-lg">
+            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+              <h2 className="text-lg font-bold text-gray-900">
+                {editingId ? 'Edit Product' : 'Create Product'}
+              </h2>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="text-sm font-medium text-gray-500 hover:text-gray-900"
+              >
+                Close
+              </button>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">
+                    Product Name
+                  </label>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => {
+                      setForm((f) => ({ ...f, name: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, name: '' }));
+                    }}
+                    placeholder="Wireless Mouse"
+                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                  />
+                  {fieldErrors.name && (
+                    <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-medium text-gray-700">
+                      Category
+                    </label>
+                    <button
+                      type="button"
+                      onClick={refreshCategories}
+                      className="text-xs text-gray-600 underline hover:text-gray-900"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+
+                  {categoriesLoading ? (
+                    <p className="mt-2 text-xs text-gray-500">
+                      Loading categories...
+                    </p>
+                  ) : categoriesError ? (
+                    <p className="mt-2 text-xs text-red-600">{categoriesError}</p>
+                  ) : categories.length === 0 ? (
+                    <div className="mt-1 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                      No active categories found.{' '}
+                      <Link
+                        href="/admin/categories"
+                        className="font-semibold underline"
+                      >
+                        Create Category
+                      </Link>{' '}
+                      first.
+                    </div>
+                  ) : (
+                    <select
+                      value={form.category}
+                      onChange={(e) => {
+                        setForm((f) => ({ ...f, category: e.target.value }));
+                        setFieldErrors((fe) => ({ ...fe, category: '' }));
+                      }}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                    >
+                      <option value="">Select category</option>
+                      {categories.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {fieldErrors.category && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {fieldErrors.category}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">
+                    Price ($)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.price}
+                    onChange={(e) => {
+                      setForm((f) => ({ ...f, price: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, price: '' }));
+                    }}
+                    placeholder="29.99"
+                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                  />
+                  {fieldErrors.price && (
+                    <p className="mt-1 text-xs text-red-600">{fieldErrors.price}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">
+                    Stock
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={form.stock}
+                    onChange={(e) => {
+                      setForm((f) => ({ ...f, stock: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, stock: '' }));
+                    }}
+                    placeholder="10"
+                    className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                  />
+                  {fieldErrors.stock && (
+                    <p className="mt-1 text-xs text-red-600">{fieldErrors.stock}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Image Upload Area */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Product Image (JPG, PNG, WebP, max 2 MB)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowUrlInput((s) => !s)}
+                    className="text-xs text-gray-600 underline hover:text-gray-900"
+                  >
+                    {showUrlInput ? 'Hide URL input' : 'Or paste image URL'}
+                  </button>
+                </div>
+
+                {form.image ? (
+                  <div className="flex flex-wrap items-center gap-4 rounded-md border border-gray-200 bg-gray-50 p-3">
+                    <img
+                      src={form.image}
+                      alt="Product preview"
+                      className="h-20 w-20 rounded-md border border-gray-200 object-cover"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <label className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                        {uploadingImage ? 'Uploading...' : 'Replace Image'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingImage}
+                          onChange={handleImageFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={uploadingImage}
+                        onClick={() => setForm((f) => ({ ...f, image: '' }))}
+                        className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center hover:border-gray-900">
+                    <span className="text-sm font-medium text-gray-700">
+                      {uploadingImage
+                        ? 'Uploading image to Cloudinary...'
+                        : 'Click to choose an image from your computer'}
+                    </span>
+                    <span className="mt-1 text-xs text-gray-500">
+                      JPG, PNG, or WebP up to 2 MB
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingImage}
+                      onChange={handleImageFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+
+                {showUrlInput && (
+                  <input
+                    type="url"
+                    value={form.image}
+                    onChange={(e) => {
+                      setForm((f) => ({ ...f, image: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, image: '' }));
+                    }}
+                    placeholder="https://example.com/product.jpg"
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                  />
+                )}
+
+                {uploadError && (
+                  <p className="text-xs text-red-600">{uploadError}</p>
+                )}
+                {fieldErrors.image && (
+                  <p className="text-xs text-red-600">{fieldErrors.image}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-700">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, description: e.target.value }));
+                    setFieldErrors((fe) => ({ ...fe, description: '' }));
+                  }}
+                  placeholder="Describe the product..."
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                />
+                {fieldErrors.description && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={submitting || uploadingImage}
+                  className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || uploadingImage || categories.length === 0}
+                  className="rounded-md bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'Saving...'
+                    : editingId
+                    ? 'Update Product'
+                    : 'Create Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

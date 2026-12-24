@@ -32,6 +32,16 @@ export async function deleteAdminProduct(id) {
   return response.data?.product;
 }
 
+export async function uploadProductImage(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  const response = await apiRequest('/admin/upload', {
+    method: 'POST',
+    body: formData,
+  });
+  return response.data;
+}
+
 export async function getAdminCategories({ page = 1, limit = 20, search = '' } = {}) {
   const q = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (search.trim()) q.set('search', search.trim());
