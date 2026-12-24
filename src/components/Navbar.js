@@ -56,6 +56,12 @@ export default function Navbar() {
               >
                 Cart ({itemCount})
               </Link>
+              <Link
+                href="/orders"
+                className="text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                Orders
+              </Link>
               {user?.role === 'admin' && (
                 <Link
                   href="/admin"
@@ -123,6 +129,13 @@ export default function Navbar() {
                   className="text-sm font-medium text-gray-700"
                 >
                   Cart ({itemCount})
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setMenuOpen(false)}
+                  className="text-sm font-medium text-gray-700"
+                >
+                  Orders
                 </Link>
                 {user?.role === 'admin' && (
                   <Link

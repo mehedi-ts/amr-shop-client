@@ -246,11 +246,8 @@ export default function CartPage() {
               href="/checkout"
               className="mt-6 block w-full rounded-md bg-gray-900 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-gray-800"
             >
-              Checkout
+              Proceed to Checkout
             </Link>
-            <p className="mt-2 text-center text-xs text-gray-500">
-              Checkout page will be completed in the next phase.
-            </p>
           </aside>
         </div>
       )}
