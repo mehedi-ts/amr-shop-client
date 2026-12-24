@@ -10,8 +10,8 @@ Amr Shop is an e-commerce storefront designed to make online shopping simple, or
 
 | Resource | Link |
 | --- | --- |
-| Live Store | [Visit Amr Shop](FRONTEND_LIVE_URL) |
-| Backend Service | [View Backend](BACKEND_LIVE_URL) |
+| Live Store | [Visit Amr Shop](https://amr-shop-client.vercel.app) |
+| Backend Service | [View Backend](https://amr-shop-server.onrender.com/) |
 
 ## Storefront Preview
 
@@ -63,8 +63,10 @@ Use the following demo account to explore the customer shopping experience.
 
 | Field | Details |
 | --- | --- |
-| Customer Email | [CUSTOMER_DEMO_EMAIL] |
-| Customer Password | [CUSTOMER_DEMO_PASSWORD] |
+| Customer Email | customer@gmail.com |
+| Customer Password | 12345678 |
+| admin Email | admin@gmail.com|
+| admin Password | 12345678 |
 
 ---
 
