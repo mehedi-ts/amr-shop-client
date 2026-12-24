@@ -4,9 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { useCart } from '@/hooks/useCart';
 
 export default function Navbar() {
   const { user, loading, isAuthenticated, logout } = useAuth();
+  const { itemCount } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const router = useRouter();
@@ -48,6 +50,12 @@ export default function Navbar() {
 
           {!loading && isAuthenticated && (
             <>
+              <Link
+                href="/cart"
+                className="text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                Cart ({itemCount})
+              </Link>
               {user?.role === 'admin' && (
                 <Link
                   href="/admin"
@@ -109,6 +117,13 @@ export default function Navbar() {
 
             {!loading && isAuthenticated && (
               <>
+                <Link
+                  href="/cart"
+                  onClick={() => setMenuOpen(false)}
+                  className="text-sm font-medium text-gray-700"
+                >
+                  Cart ({itemCount})
+                </Link>
                 {user?.role === 'admin' && (
                   <Link
                     href="/admin"

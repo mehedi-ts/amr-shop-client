@@ -1,13 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 
-export default function LoginPage() {
+function getSafeRedirectPath(rawPath) {
+  if (
+    typeof rawPath === 'string' &&
+    rawPath.startsWith('/') &&
+    !rawPath.startsWith('//')
+  ) {
+    return rawPath;
+  }
+  return '/';
+}
+
+function LoginForm() {
   const { login, isAuthenticated, loading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectPath = getSafeRedirectPath(searchParams.get('redirect'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,9 +29,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.replace('/');
+      router.replace(redirectPath);
     }
-  }, [loading, isAuthenticated, router]);
+  }, [loading, isAuthenticated, redirectPath, router]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -32,7 +45,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login({ email: email.trim(), password });
-      router.push('/');
+      router.push(redirectPath);
     } catch (err) {
       setError(err.message || 'Login failed');
     } finally {
@@ -116,3 +129,12 @@ export default function LoginPage() {
   );
 }
 
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={<p className="text-center text-sm text-gray-500">Loading...</p>}
+    >
+      <LoginForm />
+    </Suspense>
+  );
+}

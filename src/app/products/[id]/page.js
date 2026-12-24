@@ -2,14 +2,25 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getProductById } from '@/services/product.service';
+import { useAuth } from '@/hooks/useAuth';
+import { useCart } from '@/hooks/useCart';
 
 function ProductDetailsContent() {
   const { id } = useParams();
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const { addItem } = useCart();
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [cartMessage, setCartMessage] = useState('');
+  const [cartError, setCartError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -40,6 +51,27 @@ function ProductDetailsContent() {
       isMounted = false;
     };
   }, [id]);
+
+  const handleAddToCart = async () => {
+    if (!product) return;
+    setCartMessage('');
+    setCartError('');
+
+    if (!isAuthenticated) {
+      router.push(`/login?redirect=${encodeURIComponent(`/products/${product._id}`)}`);
+      return;
+    }
+
+    setAdding(true);
+    try {
+      await addItem(product._id, quantity);
+      setCartMessage('Added to cart successfully.');
+    } catch (err) {
+      setCartError(err.message || 'Could not add item to cart');
+    } finally {
+      setAdding(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -73,7 +105,8 @@ function ProductDetailsContent() {
     typeof product.category === 'object' && product.category?.name
       ? product.category.name
       : 'Uncategorized';
-  const inStock = Number(product.stock) > 0;
+  const stockCount = Number(product.stock || 0);
+  const isAvailable = product.isActive !== false && stockCount > 0;
 
   return (
     <div className="space-y-6">
@@ -110,12 +143,12 @@ function ProductDetailsContent() {
             <div className="mt-3">
               <span
                 className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${
-                  inStock
+                  isAvailable
                     ? 'bg-green-50 text-green-700'
                     : 'bg-red-50 text-red-700'
                 }`}
               >
-                {inStock ? `${product.stock} in stock` : 'Out of stock'}
+                {isAvailable ? `${stockCount} in stock` : 'Out of stock'}
               </span>
             </div>
 
@@ -127,6 +160,55 @@ function ProductDetailsContent() {
                 {product.description}
               </p>
             </div>
+          </div>
+
+          <div className="space-y-3 border-t border-gray-200 pt-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="qty" className="text-sm font-medium text-gray-700">
+                Quantity
+              </label>
+              <input
+                id="qty"
+                type="number"
+                min={1}
+                max={Math.max(1, stockCount)}
+                disabled={!isAvailable || adding}
+                value={quantity}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  setQuantity(Number.isNaN(val) || val < 1 ? 1 : val);
+                }}
+                className="w-20 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none disabled:bg-gray-100"
+              />
+
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={!isAvailable || adding}
+                className="flex-1 rounded-md bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {!isAvailable
+                  ? 'Unavailable'
+                  : adding
+                  ? 'Adding...'
+                  : 'Add to Cart'}
+              </button>
+            </div>
+
+            {cartMessage && (
+              <p role="status" className="text-sm text-green-700">
+                {cartMessage}{' '}
+                <Link href="/cart" className="font-medium underline">
+                  View Cart
+                </Link>
+              </p>
+            )}
+
+            {cartError && (
+              <p role="alert" className="text-sm text-red-600">
+                {cartError}
+              </p>
+            )}
           </div>
         </div>
       </div>
