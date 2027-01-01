@@ -51,7 +51,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 border-t border-[#E5E5E5] pt-5 text-xs text-[#666666]">
-          &copy; 2026 Amr Shop. All rights reserved.
+          &copy; 2027 Amr Shop. All rights reserved.
         </div>
       </div>
     </footer>
